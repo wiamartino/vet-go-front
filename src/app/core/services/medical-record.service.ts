@@ -46,10 +46,8 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
         })
       );
 
-    this.loadingService.setLoading('medical_records_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('medical_records_list', false))
+      this.loadingService.track('medical_records_list')
     );
   }
 
@@ -67,13 +65,11 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
     const request = this.http.get<ApiResponse<MedicalRecord>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`medical_record_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 3 * 60 * 1000,
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`medical_record_${id}`, false))
+      this.loadingService.track(`medical_record_${id}`)
     );
   }
 
@@ -91,10 +87,8 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
     const request = this.http.get<ApiResponse<MedicalRecord[]>>(`${this.petsApiUrl}/${petId}/medical-records`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading(`medical_records_pet_${petId}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading(`medical_records_pet_${petId}`, false))
+      this.loadingService.track(`medical_records_pet_${petId}`)
     );
   }
 
@@ -103,10 +97,9 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
    * POST /api/v1/medical-records
    */
   createMedicalRecord(record: MedicalRecord): Observable<MedicalRecord> {
-    this.loadingService.setLoading('medical_record_create', true);
-
     return this.http.post<ApiResponse<MedicalRecord>>(this.apiUrl, record)
       .pipe(
+        this.loadingService.track('medical_record_create'),
         map(response => response.data!),
         tap(newRecord => {
           // Invalidate related caches
@@ -115,8 +108,6 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
           // Update local state
           const currentRecords = this.medicalRecordsSubject.value;
           this.medicalRecordsSubject.next([...currentRecords, newRecord]);
-          
-          this.loadingService.setLoading('medical_record_create', false);
         })
       );
   }
@@ -126,10 +117,9 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
    * PUT /api/v1/medical-records/{id}
    */
   updateMedicalRecord(id: number, record: MedicalRecord): Observable<MedicalRecord> {
-    this.loadingService.setLoading(`medical_record_update_${id}`, true);
-
     return this.http.put<ApiResponse<MedicalRecord>>(`${this.apiUrl}/${id}`, record)
       .pipe(
+        this.loadingService.track(`medical_record_update_${id}`),
         map(response => response.data!),
         tap(updatedRecord => {
           // Invalidate related caches
@@ -142,8 +132,6 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
             currentRecords[index] = updatedRecord;
             this.medicalRecordsSubject.next([...currentRecords]);
           }
-          
-          this.loadingService.setLoading(`medical_record_update_${id}`, false);
         })
       );
   }
@@ -153,10 +141,9 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
    * DELETE /api/v1/medical-records/{id}
    */
   deleteMedicalRecord(id: number): Observable<void> {
-    this.loadingService.setLoading(`medical_record_delete_${id}`, true);
-
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`medical_record_delete_${id}`),
         tap(() => {
           // Invalidate related caches
           this.invalidateAllCache();
@@ -164,8 +151,6 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
           // Update local state
           const currentRecords = this.medicalRecordsSubject.value;
           this.medicalRecordsSubject.next(currentRecords.filter(r => r.medical_record_id !== id));
-          
-          this.loadingService.setLoading(`medical_record_delete_${id}`, false);
         })
       );
   }

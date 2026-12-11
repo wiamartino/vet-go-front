@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, MonoTypeOperatorFunction, defer, finalize } from 'rxjs';
 
 export interface LoadingState {
   [key: string]: boolean;
@@ -39,6 +39,18 @@ export class LoadingService {
       delete newState[key];
       this.loadingSubject.next(newState);
     }
+  }
+
+  /**
+   * RxJS operator that marks `key` as loading while the source is subscribed.
+   * The flag is set when the observable is subscribed to and cleared when it
+   * completes, errors or is unsubscribed, so it can never be left stuck on.
+   */
+  track<T>(key: string): MonoTypeOperatorFunction<T> {
+    return source => defer(() => {
+      this.setLoading(key, true);
+      return source.pipe(finalize(() => this.setLoading(key, false)));
+    });
   }
 
   /**

@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 
@@ -21,6 +21,7 @@ export class LoginComponent {
     private fb: FormBuilder,
     private authService: AuthService,
     private router: Router,
+    private route: ActivatedRoute,
     private notificationService: NotificationService
   ) {
     this.loginForm = this.fb.group({
@@ -41,7 +42,7 @@ export class LoginComponent {
       next: (response: any) => {
         if (response.status === 'success') {
           this.notificationService.success('Login successful! Welcome back.');
-          this.router.navigate(['/dashboard']);
+          this.router.navigateByUrl(this.getReturnUrl());
         } else {
           this.notificationService.error(response.message || 'Login failed');
         }
@@ -52,6 +53,17 @@ export class LoginComponent {
         this.isLoading = false;
       }
     });
+  }
+
+  /**
+   * Where to go after login. Only same-app paths are accepted, to avoid open redirects.
+   */
+  private getReturnUrl(): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//') && !returnUrl.startsWith('/login')) {
+      return returnUrl;
+    }
+    return '/dashboard';
   }
 
   get email() {

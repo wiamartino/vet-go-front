@@ -47,10 +47,8 @@ export class PetService extends BaseStoreService<Pet[]> {
         })
       );
 
-    this.loadingService.setLoading('pets_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('pets_list', false))
+      this.loadingService.track('pets_list')
     );
   }
 
@@ -67,13 +65,11 @@ export class PetService extends BaseStoreService<Pet[]> {
     const request = this.http.get<ApiResponse<Pet>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`pet_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 5 * 60 * 1000, // 5 minutes
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`pet_${id}`, false))
+      this.loadingService.track(`pet_${id}`)
     );
   }
 
@@ -103,10 +99,8 @@ export class PetService extends BaseStoreService<Pet[]> {
         })
       );
 
-    this.loadingService.setLoading(`pets_client_${clientId}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading(`pets_client_${clientId}`, false))
+      this.loadingService.track(`pets_client_${clientId}`)
     );
   }
 
@@ -124,10 +118,9 @@ export class PetService extends BaseStoreService<Pet[]> {
    * Create new pet and invalidate caches
    */
   createPet(pet: Pet): Observable<Pet> {
-    this.loadingService.setLoading('pet_create', true);
-
     return this.http.post<ApiResponse<Pet>>(this.apiUrl, pet)
       .pipe(
+        this.loadingService.track('pet_create'),
         map(response => response.data!),
         tap(newPet => {
           // Invalidate caches
@@ -145,8 +138,6 @@ export class PetService extends BaseStoreService<Pet[]> {
             const subject = this.petsByClientCache.get(newPet.client_id)!;
             subject.next([...subject.value, newPet]);
           }
-
-          this.loadingService.setLoading('pet_create', false);
         })
       );
   }
@@ -155,10 +146,9 @@ export class PetService extends BaseStoreService<Pet[]> {
    * Update pet and invalidate related caches
    */
   updatePet(id: number, pet: Pet): Observable<Pet> {
-    this.loadingService.setLoading(`pet_update_${id}`, true);
-
     return this.http.put<ApiResponse<Pet>>(`${this.apiUrl}/${id}`, pet)
       .pipe(
+        this.loadingService.track(`pet_update_${id}`),
         map(response => response.data!),
         tap(updatedPet => {
           // Invalidate caches
@@ -186,8 +176,6 @@ export class PetService extends BaseStoreService<Pet[]> {
               subject.next([...clientPets]);
             }
           }
-
-          this.loadingService.setLoading(`pet_update_${id}`, false);
         })
       );
   }
@@ -199,10 +187,9 @@ export class PetService extends BaseStoreService<Pet[]> {
     // Get pet before deletion to know client_id
     const petToDelete = this.petsSubject.value.find(p => p.pet_id === id);
 
-    this.loadingService.setLoading(`pet_delete_${id}`, true);
-
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`pet_delete_${id}`),
         tap(() => {
           // Invalidate caches
           this.invalidateCache('pets_all');
@@ -220,8 +207,6 @@ export class PetService extends BaseStoreService<Pet[]> {
             const subject = this.petsByClientCache.get(petToDelete.client_id)!;
             subject.next(subject.value.filter(p => p.pet_id !== id));
           }
-
-          this.loadingService.setLoading(`pet_delete_${id}`, false);
         })
       );
   }

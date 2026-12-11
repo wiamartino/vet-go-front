@@ -56,10 +56,8 @@ export class ClientService extends BaseStoreService<Client[]> {
         })
       );
 
-    this.loadingService.setLoading('clients_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('clients_list', false))
+      this.loadingService.track('clients_list')
     );
   }
 
@@ -76,13 +74,11 @@ export class ClientService extends BaseStoreService<Client[]> {
     const request = this.http.get<ApiResponse<Client>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`client_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 5 * 60 * 1000, // 5 minutes for individual client
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`client_${id}`, false))
+      this.loadingService.track(`client_${id}`)
     );
   }
 
@@ -90,10 +86,9 @@ export class ClientService extends BaseStoreService<Client[]> {
    * Create new client and invalidate cache
    */
   createClient(client: Client): Observable<Client> {
-    this.loadingService.setLoading('client_create', true);
-
     return this.http.post<ApiResponse<Client>>(this.apiUrl, client)
       .pipe(
+        this.loadingService.track('client_create'),
         map(response => response.data!),
         tap(newClient => {
           // Invalidate list cache to force refresh
@@ -101,7 +96,6 @@ export class ClientService extends BaseStoreService<Client[]> {
           // Update local state
           const currentClients = this.clientsSubject.value;
           this.clientsSubject.next([...currentClients, newClient]);
-          this.loadingService.setLoading('client_create', false);
         })
       );
   }
@@ -110,10 +104,9 @@ export class ClientService extends BaseStoreService<Client[]> {
    * Update client and invalidate related caches
    */
   updateClient(id: number, client: Client): Observable<Client> {
-    this.loadingService.setLoading(`client_update_${id}`, true);
-
     return this.http.put<ApiResponse<Client>>(`${this.apiUrl}/${id}`, client)
       .pipe(
+        this.loadingService.track(`client_update_${id}`),
         map(response => response.data!),
         tap(updatedClient => {
           // Invalidate caches
@@ -126,7 +119,6 @@ export class ClientService extends BaseStoreService<Client[]> {
             currentClients[index] = updatedClient;
             this.clientsSubject.next([...currentClients]);
           }
-          this.loadingService.setLoading(`client_update_${id}`, false);
         })
       );
   }
@@ -136,11 +128,10 @@ export class ClientService extends BaseStoreService<Client[]> {
    * Note: DELETE requests should not be retried automatically (handled by interceptor)
    */
   deleteClient(id: number): Observable<void> {
-    this.loadingService.setLoading(`client_delete_${id}`, true);
-
     // DELETE operations are automatically skipped by retry interceptor for safety
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`client_delete_${id}`),
         tap(() => {
           // Invalidate caches
           this.invalidateCache('clients_all');
@@ -148,7 +139,6 @@ export class ClientService extends BaseStoreService<Client[]> {
           // Update local state
           const currentClients = this.clientsSubject.value;
           this.clientsSubject.next(currentClients.filter(c => c.client_id !== id));
-          this.loadingService.setLoading(`client_delete_${id}`, false);
         })
       );
   }

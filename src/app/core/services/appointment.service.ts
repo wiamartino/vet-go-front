@@ -45,10 +45,8 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
         })
       );
 
-    this.loadingService.setLoading('appointments_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('appointments_list', false))
+      this.loadingService.track('appointments_list')
     );
   }
 
@@ -65,13 +63,11 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
     const request = this.http.get<ApiResponse<Appointment>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`appointment_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 3 * 60 * 1000, // 3 minutes
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`appointment_${id}`, false))
+      this.loadingService.track(`appointment_${id}`)
     );
   }
 
@@ -89,13 +85,11 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
     const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}${params}`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading('appointments_range', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 2 * 60 * 1000, // 2 minutes for date ranges
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading('appointments_range', false))
+      this.loadingService.track('appointments_range')
     );
   }
 
@@ -112,10 +106,8 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
     const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}?veterinarian_id=${veterinarianId}`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading(`appointments_vet_${veterinarianId}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading(`appointments_vet_${veterinarianId}`, false))
+      this.loadingService.track(`appointments_vet_${veterinarianId}`)
     );
   }
 
@@ -132,10 +124,8 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
     const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}?pet_id=${petId}`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading(`appointments_pet_${petId}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading(`appointments_pet_${petId}`, false))
+      this.loadingService.track(`appointments_pet_${petId}`)
     );
   }
 
@@ -143,10 +133,9 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
    * Create appointment and invalidate caches
    */
   createAppointment(appointment: Appointment): Observable<Appointment> {
-    this.loadingService.setLoading('appointment_create', true);
-
     return this.http.post<ApiResponse<Appointment>>(this.apiUrl, appointment)
       .pipe(
+        this.loadingService.track('appointment_create'),
         map(response => response.data!),
         tap(newAppointment => {
           // Invalidate all appointment-related caches
@@ -155,8 +144,6 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
           // Update local state
           const currentAppointments = this.appointmentsSubject.value;
           this.appointmentsSubject.next([...currentAppointments, newAppointment]);
-          
-          this.loadingService.setLoading('appointment_create', false);
         })
       );
   }
@@ -165,10 +152,9 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
    * Update appointment and invalidate caches
    */
   updateAppointment(id: number, appointment: Appointment): Observable<Appointment> {
-    this.loadingService.setLoading(`appointment_update_${id}`, true);
-
     return this.http.put<ApiResponse<Appointment>>(`${this.apiUrl}/${id}`, appointment)
       .pipe(
+        this.loadingService.track(`appointment_update_${id}`),
         map(response => response.data!),
         tap(updatedAppointment => {
           // Invalidate all appointment-related caches
@@ -181,8 +167,6 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
             currentAppointments[index] = updatedAppointment;
             this.appointmentsSubject.next([...currentAppointments]);
           }
-          
-          this.loadingService.setLoading(`appointment_update_${id}`, false);
         })
       );
   }
@@ -191,10 +175,9 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
    * Delete appointment and invalidate caches
    */
   deleteAppointment(id: number): Observable<void> {
-    this.loadingService.setLoading(`appointment_delete_${id}`, true);
-
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`appointment_delete_${id}`),
         tap(() => {
           // Invalidate all appointment-related caches
           this.invalidateAllCache();
@@ -202,8 +185,6 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
           // Update local state
           const currentAppointments = this.appointmentsSubject.value;
           this.appointmentsSubject.next(currentAppointments.filter(a => a.appointment_id !== id));
-          
-          this.loadingService.setLoading(`appointment_delete_${id}`, false);
         })
       );
   }

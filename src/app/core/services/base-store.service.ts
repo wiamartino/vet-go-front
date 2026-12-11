@@ -1,4 +1,4 @@
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, defer, of, throwError } from 'rxjs';
 import { tap, catchError, finalize } from 'rxjs/operators';
 import { HttpHeaders } from '@angular/common/http';
 
@@ -186,11 +186,12 @@ export abstract class BaseStoreService<T> {
     onError?: (error: any) => void,
     retryConfig?: RetryConfig
   ): Observable<D> {
-    this.setLoading(true);
-    this.setError(null);
-
     // Retry config is handled by retry interceptor via HTTP headers
-    return request.pipe(
+    // defer() so the loading state starts on subscribe, not when the method is called
+    return defer(() => {
+      this.setState({ loading: true, error: null });
+      return request;
+    }).pipe(
       tap(data => {
         this.setLoading(false);
         if (onSuccess) onSuccess(data);

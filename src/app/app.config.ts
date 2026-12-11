@@ -17,10 +17,14 @@ export const appConfig: ApplicationConfig = {
     provideAnimations(), 
     provideHttpClient(
       withFetch(),
+      // Order matters: the first interceptor is the outermost. Errors travel
+      // back in reverse order, so the retry interceptor sees them first, then
+      // the auth interceptor (which can refresh the token on 401), and only
+      // errors that are still unresolved reach the error interceptor.
       withInterceptors([
-        authInterceptor, 
-        retryInterceptor,
-        errorInterceptor
+        errorInterceptor,
+        authInterceptor,
+        retryInterceptor
       ])
     )
   ]

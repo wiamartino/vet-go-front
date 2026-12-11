@@ -8,5 +8,9 @@ export const VACCINATIONS_ROUTES: Routes = [
   { 
     path: 'new', 
     loadComponent: () => import('./vaccination-form/vaccination-form.component').then(m => m.VaccinationFormComponent)
+  },
+  {
+    path: ':id/edit',
+    loadComponent: () => import('./vaccination-form/vaccination-form.component').then(m => m.VaccinationFormComponent)
   }
 ];

@@ -38,15 +38,9 @@ import { Medication } from '../../../models';
                 </div>
 
                 <div>
-                  <label for="dosage" class="block text-sm font-medium text-gray-700">Dosage *</label>
-                  <input type="text" id="dosage" formControlName="dosage" placeholder="e.g., 10mg/kg twice daily" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                  <div *ngIf="dosage?.invalid && dosage?.touched" class="mt-1 text-sm text-red-600">Dosage is required</div>
-                </div>
-
-                <div>
-                  <label for="cost" class="block text-sm font-medium text-gray-700">Cost ($) *</label>
-                  <input type="number" id="cost" formControlName="cost" step="0.01" min="0" placeholder="0.00" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                  <div *ngIf="cost?.invalid && cost?.touched" class="mt-1 text-sm text-red-600">Cost is required</div>
+                  <label for="price" class="block text-sm font-medium text-gray-700">Price ($) *</label>
+                  <input type="number" id="price" formControlName="price" step="0.01" min="0" placeholder="0.00" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
+                  <div *ngIf="price?.invalid && price?.touched" class="mt-1 text-sm text-red-600">Price is required</div>
                 </div>
               </div>
 
@@ -79,8 +73,7 @@ export class MedicationFormComponent implements OnInit {
     this.medicationForm = this.fb.group({
       name: ['', Validators.required],
       description: ['', Validators.required],
-      dosage: ['', Validators.required],
-      cost: ['', [Validators.required, Validators.min(0)]]
+      price: ['', [Validators.required, Validators.min(0)]]
     });
   }
 
@@ -96,7 +89,11 @@ export class MedicationFormComponent implements OnInit {
   loadMedication(id: number): void {
     this.medicationService.getMedicationById(id).subscribe({
       next: (medication) => {
-        this.medicationForm.patchValue(medication);
+        this.medicationForm.patchValue({
+          name: medication.name,
+          description: medication.description,
+          price: medication.price
+        });
       },
       error: (error) => {
         this.errorMessage = 'Failed to load medication';
@@ -112,7 +109,7 @@ export class MedicationFormComponent implements OnInit {
 
     const medicationData: Medication = {
       ...this.medicationForm.value,
-      cost: Number(this.medicationForm.value.cost)
+      price: Number(this.medicationForm.value.price)
     };
 
     const operation = this.isEditMode
@@ -130,6 +127,5 @@ export class MedicationFormComponent implements OnInit {
 
   get name() { return this.medicationForm.get('name'); }
   get description() { return this.medicationForm.get('description'); }
-  get dosage() { return this.medicationForm.get('dosage'); }
-  get cost() { return this.medicationForm.get('cost'); }
+  get price() { return this.medicationForm.get('price'); }
 }

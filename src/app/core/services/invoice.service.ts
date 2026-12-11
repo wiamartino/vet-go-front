@@ -45,10 +45,8 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
         })
       );
 
-    this.loadingService.setLoading('invoices_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('invoices_list', false))
+      this.loadingService.track('invoices_list')
     );
   }
 
@@ -66,13 +64,11 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
     const request = this.http.get<ApiResponse<Invoice>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`invoice_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 3 * 60 * 1000,
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`invoice_${id}`, false))
+      this.loadingService.track(`invoice_${id}`)
     );
   }
 
@@ -90,10 +86,8 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
     const request = this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}?appointment_id=${appointmentId}`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading(`invoices_appointment_${appointmentId}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading(`invoices_appointment_${appointmentId}`, false))
+      this.loadingService.track(`invoices_appointment_${appointmentId}`)
     );
   }
 
@@ -112,13 +106,11 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
     const request = this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}${params}`)
       .pipe(map(response => response.data || []));
 
-    this.loadingService.setLoading('invoices_range', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 2 * 60 * 1000,
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading('invoices_range', false))
+      this.loadingService.track('invoices_range')
     );
   }
 
@@ -127,10 +119,9 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
    * POST /api/v1/invoices
    */
   createInvoice(invoice: Invoice): Observable<Invoice> {
-    this.loadingService.setLoading('invoice_create', true);
-
     return this.http.post<ApiResponse<Invoice>>(this.apiUrl, invoice)
       .pipe(
+        this.loadingService.track('invoice_create'),
         map(response => response.data!),
         tap(newInvoice => {
           // Invalidate cache
@@ -139,8 +130,6 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
           // Update local state
           const currentInvoices = this.invoicesSubject.value;
           this.invoicesSubject.next([...currentInvoices, newInvoice]);
-          
-          this.loadingService.setLoading('invoice_create', false);
         })
       );
   }
@@ -150,10 +139,9 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
    * PUT /api/v1/invoices/{id}
    */
   updateInvoice(id: number, invoice: Invoice): Observable<Invoice> {
-    this.loadingService.setLoading(`invoice_update_${id}`, true);
-
     return this.http.put<ApiResponse<Invoice>>(`${this.apiUrl}/${id}`, invoice)
       .pipe(
+        this.loadingService.track(`invoice_update_${id}`),
         map(response => response.data!),
         tap(updatedInvoice => {
           // Invalidate cache
@@ -166,8 +154,6 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
             currentInvoices[index] = updatedInvoice;
             this.invoicesSubject.next([...currentInvoices]);
           }
-          
-          this.loadingService.setLoading(`invoice_update_${id}`, false);
         })
       );
   }
@@ -177,10 +163,9 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
    * DELETE /api/v1/invoices/{id}
    */
   deleteInvoice(id: number): Observable<void> {
-    this.loadingService.setLoading(`invoice_delete_${id}`, true);
-
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`invoice_delete_${id}`),
         tap(() => {
           // Invalidate cache
           this.invalidateAllCache();
@@ -188,8 +173,6 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
           // Update local state
           const currentInvoices = this.invoicesSubject.value;
           this.invoicesSubject.next(currentInvoices.filter(i => i.invoice_id !== id));
-          
-          this.loadingService.setLoading(`invoice_delete_${id}`, false);
         })
       );
   }

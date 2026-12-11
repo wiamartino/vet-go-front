@@ -45,10 +45,8 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
         })
       );
 
-    this.loadingService.setLoading('treatments_list', true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      tap(() => this.loadingService.setLoading('treatments_list', false))
+      this.loadingService.track('treatments_list')
     );
   }
 
@@ -66,13 +64,11 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
     const request = this.http.get<ApiResponse<Treatment>>(`${this.apiUrl}/${id}`)
       .pipe(map(response => response.data!));
 
-    this.loadingService.setLoading(`treatment_${id}`, true);
-
     return this.fetchWithCacheAndLoading(cacheKey, request, {
       ttl: 5 * 60 * 1000,
       enabled: true
     }).pipe(
-      tap(() => this.loadingService.setLoading(`treatment_${id}`, false))
+      this.loadingService.track(`treatment_${id}`)
     );
   }
 
@@ -81,10 +77,9 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
    * POST /api/v1/treatments
    */
   createTreatment(treatment: Treatment): Observable<Treatment> {
-    this.loadingService.setLoading('treatment_create', true);
-
     return this.http.post<ApiResponse<Treatment>>(this.apiUrl, treatment)
       .pipe(
+        this.loadingService.track('treatment_create'),
         map(response => response.data!),
         tap(newTreatment => {
           // Invalidate cache
@@ -93,8 +88,6 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
           // Update local state
           const currentTreatments = this.treatmentsSubject.value;
           this.treatmentsSubject.next([...currentTreatments, newTreatment]);
-          
-          this.loadingService.setLoading('treatment_create', false);
         })
       );
   }
@@ -104,10 +97,9 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
    * PUT /api/v1/treatments/{id}
    */
   updateTreatment(id: number, treatment: Treatment): Observable<Treatment> {
-    this.loadingService.setLoading(`treatment_update_${id}`, true);
-
     return this.http.put<ApiResponse<Treatment>>(`${this.apiUrl}/${id}`, treatment)
       .pipe(
+        this.loadingService.track(`treatment_update_${id}`),
         map(response => response.data!),
         tap(updatedTreatment => {
           // Invalidate cache
@@ -120,8 +112,6 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
             currentTreatments[index] = updatedTreatment;
             this.treatmentsSubject.next([...currentTreatments]);
           }
-          
-          this.loadingService.setLoading(`treatment_update_${id}`, false);
         })
       );
   }
@@ -131,10 +121,9 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
    * DELETE /api/v1/treatments/{id}
    */
   deleteTreatment(id: number): Observable<void> {
-    this.loadingService.setLoading(`treatment_delete_${id}`, true);
-
     return this.http.delete<void>(`${this.apiUrl}/${id}`)
       .pipe(
+        this.loadingService.track(`treatment_delete_${id}`),
         tap(() => {
           // Invalidate cache
           this.invalidateAllCache();
@@ -142,8 +131,6 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
           // Update local state
           const currentTreatments = this.treatmentsSubject.value;
           this.treatmentsSubject.next(currentTreatments.filter(t => t.treatment_id !== id));
-          
-          this.loadingService.setLoading(`treatment_delete_${id}`, false);
         })
       );
   }

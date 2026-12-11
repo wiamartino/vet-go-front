@@ -1,7 +1,7 @@
-import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
+import { Injectable, Inject, NgZone, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject, tap, catchError, throwError, switchMap, timer } from 'rxjs';
+import { Observable, BehaviorSubject, tap, catchError, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, LoginRequest, RegisterRequest, User } from '../../models';
@@ -17,9 +17,13 @@ export class AuthService {
   private refreshTokenTimeout?: any;
   private isRefreshing = false;
 
+  /** setTimeout cannot handle delays above 2^31-1 ms (~24.8 days); larger values fire immediately. */
+  private static readonly MAX_TIMEOUT_MS = 2_147_483_647;
+
   constructor(
     private http: HttpClient,
     private router: Router,
+    private ngZone: NgZone,
     @Inject(PLATFORM_ID) platformId: Object
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
@@ -31,8 +35,10 @@ export class AuthService {
       if (user) {
         this.currentUserSubject.next(user);
       }
-      // Start token refresh timer
-      this.startTokenRefreshTimer();
+      // Start token refresh timer. Deferred so that an immediate refresh does not
+      // make an HTTP request (whose interceptors inject AuthService) while this
+      // constructor is still running, which would be a circular dependency.
+      setTimeout(() => this.startTokenRefreshTimer());
     }
   }
 
@@ -42,6 +48,9 @@ export class AuthService {
         tap(response => {
           if (response.status === 'success' && response.data.token) {
             this.setToken(response.data.token);
+            if (response.data.refresh_token) {
+              this.setRefreshToken(response.data.refresh_token);
+            }
             if (response.data.user) {
               this.currentUserSubject.next(response.data.user);
             }
@@ -58,6 +67,9 @@ export class AuthService {
         tap(response => {
           if (response.status === 'success' && response.data.token) {
             this.setToken(response.data.token);
+            if (response.data.refresh_token) {
+              this.setRefreshToken(response.data.refresh_token);
+            }
             if (response.data.user) {
               this.currentUserSubject.next(response.data.user);
             }
@@ -68,14 +80,19 @@ export class AuthService {
       );
   }
 
-  logout(): void {
+  /**
+   * Clear the session. Pass navigate = false when the caller handles the redirect itself.
+   */
+  logout(navigate = true): void {
     this.stopTokenRefreshTimer();
     if (this.isBrowser) {
       localStorage.removeItem('jwt_token');
       localStorage.removeItem('refresh_token');
     }
     this.currentUserSubject.next(null);
-    this.router.navigate(['/login']);
+    if (navigate) {
+      this.router.navigate(['/login']);
+    }
   }
 
   /**
@@ -109,8 +126,8 @@ export class AuthService {
       }),
       catchError(error => {
         this.isRefreshing = false;
-        // If refresh fails, logout user
-        this.logout();
+        // Callers decide how to handle a failed refresh (the auth/error
+        // interceptors or the refresh timer log the user out), so it only happens once
         return throwError(() => error);
       })
     );
@@ -228,25 +245,29 @@ export class AuthService {
     const refreshTime = expirationTime - (5 * 60 * 1000); // 5 minutes before expiration
     const timeout = refreshTime - now;
 
-    // Only set timer if there's time left
-    if (timeout > 0) {
-      this.refreshTokenTimeout = setTimeout(() => {
-        this.refreshToken().subscribe({
-          error: (error) => {
-            console.error('Token refresh failed:', error);
-            // Logout if refresh fails
-            this.logout();
-          }
-        });
-      }, timeout);
-    } else {
-      // Token is about to expire or already expired, try to refresh immediately
+    const refresh = () => this.ngZone.run(() => {
       this.refreshToken().subscribe({
         error: (error) => {
           console.error('Token refresh failed:', error);
           this.logout();
         }
       });
+    });
+
+    // Only set timer if there's time left
+    if (timeout > 0) {
+      // Run the long-lived timer outside Angular so it does not keep the app
+      // from becoming stable (which hydration waits for).
+      this.ngZone.runOutsideAngular(() => {
+        this.refreshTokenTimeout = setTimeout(
+          // If the expiry is beyond setTimeout's limit, wake up and re-check later
+          () => timeout > AuthService.MAX_TIMEOUT_MS ? this.startTokenRefreshTimer() : refresh(),
+          Math.min(timeout, AuthService.MAX_TIMEOUT_MS)
+        );
+      });
+    } else {
+      // Token is about to expire or already expired, try to refresh immediately
+      refresh();
     }
   }
 

@@ -31,7 +31,19 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         // Handle specific HTTP status codes
         switch (error.status) {
           case 401:
-            // Unauthorized - logout and redirect to login
+            if (req.url.includes('/auth/refresh')) {
+              // Refresh failures are reported through the request that triggered them
+              break;
+            }
+            if (req.url.includes('/auth/login') || req.url.includes('/auth/register')) {
+              // Bad credentials, not an expired session
+              notificationService.error(
+                error.error?.error || error.error?.message || 'Invalid email or password.',
+                'Authentication Failed'
+              );
+              break;
+            }
+            // Session expired and could not be refreshed - logout and redirect to login
             handleUnauthorized(authService, router, notificationService);
             break;
 
@@ -109,8 +121,13 @@ function handleUnauthorized(
   router: Router,
   notificationService: NotificationService
 ): void {
-  // Clear authentication
-  authService.logout();
+  // Several requests can fail at once; only react to the first one
+  if (router.url.startsWith('/login')) {
+    return;
+  }
+
+  // Clear authentication without navigating; we redirect below with returnUrl
+  authService.logout(false);
 
   // Show notification
   notificationService.warning(

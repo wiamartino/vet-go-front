@@ -1,7 +1,9 @@
 import { Component, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { VaccinationService } from '../../../core/services/vaccination.service';
+import { PetService } from '../../../core/services/pet.service';
 import { Vaccination } from '../../../models';
 
 @Component({
@@ -35,6 +37,39 @@ import { Vaccination } from '../../../models';
           <p class="text-gray-600">{{ vaccinations.length }} vaccinations recorded</p>
         </div>
       </div>
+      <div *ngIf="!isLoading" class="mt-8 flex flex-col">
+        <div class="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
+          <div class="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
+            <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+              <table class="min-w-full divide-y divide-gray-300">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Pet</th>
+                    <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Vaccine</th>
+                    <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Date Administered</th>
+                    <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Next Due</th>
+                    <th class="relative py-3.5 pl-3 pr-4 sm:pr-6"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 bg-white">
+                  <tr *ngFor="let vaccination of vaccinations" class="hover:bg-gray-50">
+                    <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">{{ getPetName(vaccination.pet_id) }}</td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ vaccination.vaccine_name }}</td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatDate(vaccination.date_administered) }}</td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatDate(vaccination.next_due_date) }}</td>
+                    <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
+                      <a [routerLink]="['/vaccinations', vaccination.vaccination_id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                    </td>
+                  </tr>
+                  <tr *ngIf="vaccinations.length === 0">
+                    <td colspan="5" class="py-8 text-center text-sm text-gray-500">No vaccinations found</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   `
 })
@@ -42,14 +77,22 @@ export class VaccinationListComponent implements OnInit {
   vaccinations: Vaccination[] = [];
   dueCount = 0;
   overdueCount = 0;
+  petMap = new Map<number, string>();
   isLoading = true;
 
-  constructor(private vaccinationService: VaccinationService) {}
+  constructor(
+    private vaccinationService: VaccinationService,
+    private petService: PetService
+  ) {}
 
   ngOnInit(): void {
-    this.vaccinationService.getAllVaccinations().subscribe({
-      next: (data) => { 
+    forkJoin({
+      vaccinations: this.vaccinationService.getAllVaccinations(),
+      pets: this.petService.getAllPets()
+    }).subscribe({
+      next: ({ vaccinations: data, pets }) => {
         this.vaccinations = data;
+        pets.forEach(p => this.petMap.set(p.pet_id!, p.name));
         this.calculateDueCounts();
         this.isLoading = false;
       },
@@ -66,6 +109,20 @@ export class VaccinationListComponent implements OnInit {
       if (Number.isNaN(dueDate.getTime())) return;
       if (dueDate < today) this.overdueCount++;
       else if (dueDate <= thirtyDays) this.dueCount++;
+    });
+  }
+
+  getPetName(petId: number): string {
+    return this.petMap.get(petId) || 'Unknown';
+  }
+
+  formatDate(date: string | Date): string {
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
     });
   }
 }

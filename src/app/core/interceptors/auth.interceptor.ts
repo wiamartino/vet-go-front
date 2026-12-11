@@ -3,9 +3,10 @@ import { inject } from '@angular/core';
 import { Observable, catchError, switchMap, throwError, BehaviorSubject, filter, take } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
-// Queue for requests waiting for token refresh
+// Queue for requests waiting for token refresh.
+// null = refresh in progress, string = new token, false = refresh failed.
 let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+const refreshTokenSubject = new BehaviorSubject<string | false | null>(null);
 
 /**
  * Auth Interceptor
@@ -30,8 +31,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next): Observable<HttpEv
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
       // Handle 401 Unauthorized - try to refresh token
-      if (error.status === 401 && !req.url.includes('/auth/refresh')) {
-        return handle401Error(req, next, authService);
+      if (error.status === 401) {
+        return handle401Error(req, next, authService, error);
       }
       
       // Let error interceptor handle other errors
@@ -54,31 +55,36 @@ function addToken(request: HttpRequest<unknown>, token: string) {
 /**
  * Handle 401 Unauthorized error by refreshing token
  */
-function handle401Error(request: HttpRequest<unknown>, next: HttpHandlerFn, authService: AuthService) {
+function handle401Error(
+  request: HttpRequest<unknown>,
+  next: HttpHandlerFn,
+  authService: AuthService,
+  originalError: HttpErrorResponse
+): Observable<HttpEvent<unknown>> {
   if (!isRefreshing) {
     isRefreshing = true;
     refreshTokenSubject.next(null);
 
     return authService.refreshToken().pipe(
-      switchMap((response: any) => {
+      catchError(() => {
+        // Refresh failed: release waiting requests and rethrow the original
+        // 401 so the error interceptor logs the user out (once).
+        isRefreshing = false;
+        refreshTokenSubject.next(false);
+        return throwError(() => originalError);
+      }),
+      switchMap((response) => {
         isRefreshing = false;
         const newToken = response.data?.token;
-        
+
         if (newToken) {
           refreshTokenSubject.next(newToken);
           // Retry original request with new token
           return next(addToken(request, newToken));
         }
-        
-        // If no token in response, logout
-        authService.logout();
-        return throwError(() => new Error('Token refresh failed'));
-      }),
-      catchError((error) => {
-        isRefreshing = false;
-        // Refresh failed, logout user
-        authService.logout();
-        return throwError(() => error);
+
+        refreshTokenSubject.next(false);
+        return throwError(() => originalError);
       })
     );
   } else {
@@ -86,9 +92,9 @@ function handle401Error(request: HttpRequest<unknown>, next: HttpHandlerFn, auth
     return refreshTokenSubject.pipe(
       filter(token => token !== null),
       take(1),
-      switchMap(token => {
-        return next(addToken(request, token!));
-      })
+      switchMap(token =>
+        token ? next(addToken(request, token)) : throwError(() => originalError)
+      )
     );
   }
 }

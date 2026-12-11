@@ -8,5 +8,9 @@ export const SURGERIES_ROUTES: Routes = [
   { 
     path: 'new', 
     loadComponent: () => import('./surgery-form/surgery-form.component').then(m => m.SurgeryFormComponent)
+  },
+  {
+    path: ':id/edit',
+    loadComponent: () => import('./surgery-form/surgery-form.component').then(m => m.SurgeryFormComponent)
   }
 ];

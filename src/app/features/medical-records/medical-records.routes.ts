@@ -8,5 +8,9 @@ export const MEDICAL_RECORDS_ROUTES: Routes = [
   { 
     path: 'new', 
     loadComponent: () => import('./medical-record-form/medical-record-form.component').then(m => m.MedicalRecordFormComponent)
+  },
+  {
+    path: ':id/edit',
+    loadComponent: () => import('./medical-record-form/medical-record-form.component').then(m => m.MedicalRecordFormComponent)
   }
 ];

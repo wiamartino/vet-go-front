@@ -50,8 +50,8 @@ import { Medication } from '../../../models';
                     <td class="px-3 py-4 text-sm text-gray-500 max-w-md truncate">{{ medication.description }}</td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatCurrency(medication.price) }}</td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a [routerLink]="['/medications', medication.medication_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button (click)="deleteMedication(medication.medication_id!)" class="text-red-600 hover:text-red-900">Delete</button>
+                      <a [routerLink]="['/medications', medication.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button (click)="deleteMedication(medication.id!)" class="text-red-600 hover:text-red-900">Delete</button>
                     </td>
                   </tr>
                   <tr *ngIf="filteredMedications.length === 0">
@@ -120,7 +120,7 @@ export class MedicationListComponent implements OnInit {
 
     this.medicationService.deleteMedication(id).subscribe({
       next: () => {
-        this.medications = this.medications.filter(m => m.medication_id !== id);
+        this.medications = this.medications.filter(m => m.id !== id);
         this.onSearch();
       },
       error: (error) => {

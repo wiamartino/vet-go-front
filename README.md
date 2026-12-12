@@ -178,9 +178,13 @@ Targets the API gateway of [vet-go-microservices](https://github.com/wiamartino/
 - Dates are sent as RFC3339 (`src/app/core/utils/date.util.ts`), which Go's `time.Time` requires.
 - Set `CORS_ORIGINS` on the gateway to the frontend's origin.
 
-**Not migrated yet:** the gateway answers `501` for treatments, medications, vaccinations
-and surgeries. Those pages show a "not available yet" notice and the dashboard shows `N/A`
-for their counts; they will work unchanged once the gateway serves them.
+**Medical workflow:**
+- Treatments and medications belong to a medical record (a visit), so add the visit first.
+- Vaccinations and surgeries are created as scheduled. Their status changes only through the
+  list's actions: mark a vaccination as given (with the veterinarian) or cancel it; start,
+  complete or cancel a surgery.
+- The dashboard counts scheduled vaccinations due within 30 days (overdue ones included) and
+  scheduled surgeries.
 
 ## 📄 License
 

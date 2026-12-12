@@ -107,7 +107,7 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
           
           // Update local state
           const currentTreatments = this.treatmentsSubject.value;
-          const index = currentTreatments.findIndex(t => t.treatment_id === id);
+          const index = currentTreatments.findIndex(t => t.id === id);
           if (index !== -1) {
             currentTreatments[index] = updatedTreatment;
             this.treatmentsSubject.next([...currentTreatments]);
@@ -130,7 +130,7 @@ export class TreatmentService extends BaseStoreService<Treatment[]> {
           
           // Update local state
           const currentTreatments = this.treatmentsSubject.value;
-          this.treatmentsSubject.next(currentTreatments.filter(t => t.treatment_id !== id));
+          this.treatmentsSubject.next(currentTreatments.filter(t => t.id !== id));
         })
       );
   }

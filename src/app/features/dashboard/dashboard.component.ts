@@ -12,12 +12,12 @@ import { CancellableComponent } from '../../core/utils/request-cancellation.util
 interface DashboardStats {
   totalClients: number;
   appointmentsToday: number;
-  /** null when the backend does not serve this resource yet. */
+  /** null when the count could not be loaded. */
   vaccinationsDue: number | null;
   scheduledSurgeries: number | null;
 }
 
-/** Count the items, or null if the request fails (e.g. 501 Not Implemented from the gateway). */
+/** Count the items, or null if the request fails, so one failing service doesn't blank the dashboard. */
 function countOrNull<T>(source: Observable<T[]>): Observable<number | null> {
   return source.pipe(map(items => items.length), catchError(() => of(null)));
 }

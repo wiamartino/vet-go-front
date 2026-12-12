@@ -3,7 +3,10 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { TreatmentService } from '../../../core/services/treatment.service';
+import { MedicalRecordLookupService, MedicalRecordOption } from '../../../core/services/medical-record-lookup.service';
+import { apiDateToInput, dateInputToApi } from '../../../core/utils/date.util';
 import { Treatment } from '../../../models';
+import { ERROR, INPUT, LABEL, PRIMARY_BUTTON, SECONDARY_BUTTON, optionalNumber } from '../../../shared/form-styles';
 
 @Component({
   selector: 'app-treatment-form',
@@ -14,39 +17,65 @@ import { Treatment } from '../../../models';
       <div class="md:grid md:grid-cols-3 md:gap-6">
         <div class="md:col-span-1">
           <h3 class="text-lg font-medium leading-6 text-gray-900">{{ isEditMode ? 'Edit Treatment' : 'New Treatment' }}</h3>
-          <p class="mt-1 text-sm text-gray-600">{{ isEditMode ? 'Update treatment information' : 'Add a new treatment to the catalog' }}</p>
+          <p class="mt-1 text-sm text-gray-600">A treatment is recorded against a visit (medical record).</p>
         </div>
 
         <div class="mt-5 md:mt-0 md:col-span-2">
-          <form [formGroup]="treatmentForm" (ngSubmit)="onSubmit()">
+          <form [formGroup]="form" (ngSubmit)="onSubmit()">
             <div class="shadow sm:rounded-md sm:overflow-hidden">
               <div class="px-4 py-5 bg-white space-y-6 sm:p-6">
                 <div *ngIf="errorMessage" class="rounded-md bg-red-50 p-4">
                   <p class="text-sm text-red-800">{{ errorMessage }}</p>
                 </div>
-
-                <div>
-                  <label for="name" class="block text-sm font-medium text-gray-700">Treatment Name *</label>
-                  <input type="text" id="name" formControlName="name" placeholder="e.g., Dental Cleaning, X-Ray" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                  <div *ngIf="name?.invalid && name?.touched" class="mt-1 text-sm text-red-600">Name is required</div>
+                <div *ngIf="!recordsLoading && records.length === 0" class="rounded-md bg-yellow-50 p-4">
+                  <p class="text-sm text-yellow-800">
+                    There are no medical records yet. <a routerLink="/medical-records/new" class="font-medium underline">Add a medical record</a> first.
+                  </p>
                 </div>
 
                 <div>
-                  <label for="description" class="block text-sm font-medium text-gray-700">Description *</label>
-                  <textarea id="description" formControlName="description" rows="4" placeholder="Describe the treatment procedure..." class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border"></textarea>
-                  <div *ngIf="description?.invalid && description?.touched" class="mt-1 text-sm text-red-600">Description is required</div>
+                  <label for="medical_record_id" class="${LABEL}">Visit (medical record) *</label>
+                  <select id="medical_record_id" formControlName="medical_record_id" class="${INPUT}">
+                    <option value="">Select a visit</option>
+                    <option *ngFor="let r of records" [value]="r.id">{{ r.label }}</option>
+                  </select>
+                  <div *ngIf="isInvalid('medical_record_id')" class="${ERROR}">Choose the visit this treatment belongs to</div>
+                </div>
+
+                <div class="grid grid-cols-6 gap-6">
+                  <div class="col-span-6 sm:col-span-4">
+                    <label for="name" class="${LABEL}">Treatment *</label>
+                    <input type="text" id="name" formControlName="name" placeholder="e.g., Wound cleaning, Physiotherapy" class="${INPUT}" />
+                    <div *ngIf="isInvalid('name')" class="${ERROR}">Name is required (2 to 200 characters)</div>
+                  </div>
+                  <div class="col-span-6 sm:col-span-2">
+                    <label for="date" class="${LABEL}">Date *</label>
+                    <input type="date" id="date" formControlName="date" class="${INPUT}" />
+                    <div *ngIf="isInvalid('date')" class="${ERROR}">Date is required</div>
+                  </div>
+                  <div class="col-span-6 sm:col-span-3">
+                    <label for="duration" class="${LABEL}">Duration (days)</label>
+                    <input type="number" id="duration" formControlName="duration" min="0" step="1" class="${INPUT}" />
+                  </div>
+                  <div class="col-span-6 sm:col-span-3">
+                    <label for="cost" class="${LABEL}">Cost ($)</label>
+                    <input type="number" id="cost" formControlName="cost" min="0" step="0.01" placeholder="0.00" class="${INPUT}" />
+                  </div>
                 </div>
 
                 <div>
-                  <label for="cost" class="block text-sm font-medium text-gray-700">Cost ($) *</label>
-                  <input type="number" id="cost" formControlName="cost" step="0.01" min="0" placeholder="0.00" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                  <div *ngIf="cost?.invalid && cost?.touched" class="mt-1 text-sm text-red-600">Cost is required</div>
+                  <label for="description" class="${LABEL}">Description</label>
+                  <textarea id="description" formControlName="description" rows="3" class="${INPUT}"></textarea>
+                </div>
+                <div>
+                  <label for="notes" class="${LABEL}">Notes</label>
+                  <textarea id="notes" formControlName="notes" rows="2" class="${INPUT}"></textarea>
                 </div>
               </div>
 
               <div class="px-4 py-3 bg-gray-50 text-right sm:px-6 space-x-2">
-                <a routerLink="/treatments" class="inline-flex justify-center py-2 px-4 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Cancel</a>
-                <button type="submit" [disabled]="treatmentForm.invalid || isLoading" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+                <a routerLink="/treatments" class="${SECONDARY_BUTTON}">Cancel</a>
+                <button type="submit" [disabled]="form.invalid || isLoading" class="${PRIMARY_BUTTON}">
                   {{ isLoading ? 'Saving...' : (isEditMode ? 'Update' : 'Create') }}
                 </button>
               </div>
@@ -58,7 +87,9 @@ import { Treatment } from '../../../models';
   `
 })
 export class TreatmentFormComponent implements OnInit {
-  treatmentForm: FormGroup;
+  form: FormGroup;
+  records: MedicalRecordOption[] = [];
+  recordsLoading = true;
   isEditMode = false;
   treatmentId?: number;
   isLoading = false;
@@ -68,60 +99,79 @@ export class TreatmentFormComponent implements OnInit {
     private fb: FormBuilder,
     private route: ActivatedRoute,
     private router: Router,
-    private treatmentService: TreatmentService
+    private treatmentService: TreatmentService,
+    private recordLookup: MedicalRecordLookupService
   ) {
-    this.treatmentForm = this.fb.group({
-      name: ['', Validators.required],
-      description: ['', Validators.required],
-      cost: ['', [Validators.required, Validators.min(0)]]
+    this.form = this.fb.group({
+      medical_record_id: ['', Validators.required],
+      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(200)]],
+      date: [new Date().toISOString().substring(0, 10), Validators.required],
+      duration: [''],
+      cost: ['', Validators.min(0)],
+      description: [''],
+      notes: ['']
     });
   }
 
   ngOnInit(): void {
+    this.recordLookup.getOptions().subscribe({
+      next: records => { this.records = records; this.recordsLoading = false; },
+      error: () => { this.recordsLoading = false; this.errorMessage = 'Failed to load medical records'; }
+    });
+
+    const recordId = this.route.snapshot.queryParamMap.get('medical_record_id');
+    if (recordId) this.form.patchValue({ medical_record_id: recordId });
+
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEditMode = true;
       this.treatmentId = Number(id);
-      this.loadTreatment(this.treatmentId);
+      this.treatmentService.getTreatmentById(this.treatmentId).subscribe({
+        next: t => this.form.patchValue({
+          medical_record_id: String(t.medical_record_id),
+          name: t.name,
+          date: apiDateToInput(t.date),
+          duration: t.duration || '',
+          cost: t.cost || '',
+          description: t.description || '',
+          notes: t.notes || ''
+        }),
+        error: () => this.errorMessage = 'Failed to load treatment'
+      });
     }
   }
 
-  loadTreatment(id: number): void {
-    this.treatmentService.getTreatmentById(id).subscribe({
-      next: (treatment) => {
-        this.treatmentForm.patchValue(treatment);
-      },
-      error: (error) => {
-        this.errorMessage = 'Failed to load treatment';
-        console.error('Error loading treatment:', error);
-      }
-    });
+  isInvalid(name: string): boolean {
+    const control = this.form.get(name);
+    return !!control && control.invalid && control.touched;
   }
 
   onSubmit(): void {
-    if (this.treatmentForm.invalid) return;
+    if (this.form.invalid) return;
     this.isLoading = true;
     this.errorMessage = '';
 
-    const treatmentData: Treatment = {
-      ...this.treatmentForm.value,
-      cost: Number(this.treatmentForm.value.cost)
+    const v = this.form.value;
+    const treatment: Treatment = {
+      medical_record_id: Number(v.medical_record_id),
+      name: v.name,
+      date: dateInputToApi(v.date)!,
+      duration: optionalNumber(v.duration),
+      cost: optionalNumber(v.cost),
+      description: v.description,
+      notes: v.notes
     };
 
     const operation = this.isEditMode
-      ? this.treatmentService.updateTreatment(this.treatmentId!, treatmentData)
-      : this.treatmentService.createTreatment(treatmentData);
+      ? this.treatmentService.updateTreatment(this.treatmentId!, treatment)
+      : this.treatmentService.createTreatment(treatment);
 
     operation.subscribe({
       next: () => this.router.navigate(['/treatments']),
-      error: (error) => {
+      error: error => {
         this.errorMessage = error?.error?.message || 'Failed to save treatment';
         this.isLoading = false;
       }
     });
   }
-
-  get name() { return this.treatmentForm.get('name'); }
-  get description() { return this.treatmentForm.get('description'); }
-  get cost() { return this.treatmentForm.get('cost'); }
 }

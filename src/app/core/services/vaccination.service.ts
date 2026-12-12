@@ -23,33 +23,20 @@ export class VaccinationService {
   }
 
   getVaccinationsByPetId(petId: number): Observable<Vaccination[]> {
-    return this.http.get<ApiResponse<Vaccination[]>>(`${this.apiUrl}?pet_id=${petId}`)
+    return this.http.get<ApiResponse<Vaccination[]>>(`${environment.apiUrl}/pets/${petId}/vaccinations`)
       .pipe(map(response => response.data || []));
   }
 
-  getDueVaccinations(): Observable<Vaccination[]> {
-    const thirtyDaysFromNow = new Date();
-    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
-    
-    return this.getAllVaccinations().pipe(
-      map(vaccinations => vaccinations.filter(v => {
-        const due = new Date(v.next_due_date);
-        if (Number.isNaN(due.getTime())) return false;
-        return due <= thirtyDaysFromNow;
-      }))
-    );
+  /** Scheduled vaccinations whose next due date is within `days` (overdue ones included). */
+  getDueVaccinations(days = 30): Observable<Vaccination[]> {
+    return this.http.get<ApiResponse<Vaccination[]>>(`${this.apiUrl}/due?days=${days}`)
+      .pipe(map(response => response.data || []));
   }
 
+  /** Scheduled vaccinations whose next due date has passed. */
   getOverdueVaccinations(): Observable<Vaccination[]> {
-    const today = new Date();
-    
-    return this.getAllVaccinations().pipe(
-      map(vaccinations => vaccinations.filter(v => {
-        const due = new Date(v.next_due_date);
-        if (Number.isNaN(due.getTime())) return false;
-        return due < today;
-      }))
-    );
+    return this.http.get<ApiResponse<Vaccination[]>>(`${this.apiUrl}/overdue`)
+      .pipe(map(response => response.data || []));
   }
 
   createVaccination(vaccination: Vaccination): Observable<Vaccination> {
@@ -59,6 +46,19 @@ export class VaccinationService {
 
   updateVaccination(id: number, vaccination: Vaccination): Observable<Vaccination> {
     return this.http.put<ApiResponse<Vaccination>>(`${this.apiUrl}/${id}`, vaccination)
+      .pipe(map(response => response.data!));
+  }
+
+  /** Marks a scheduled vaccination as given now, by the given veterinarian. */
+  completeVaccination(id: number, veterinarianId: number, sideEffects = ''): Observable<Vaccination> {
+    return this.http.patch<ApiResponse<Vaccination>>(`${this.apiUrl}/${id}/complete`, {
+      veterinarian_id: veterinarianId,
+      side_effects: sideEffects
+    }).pipe(map(response => response.data!));
+  }
+
+  cancelVaccination(id: number): Observable<Vaccination> {
+    return this.http.patch<ApiResponse<Vaccination>>(`${this.apiUrl}/${id}/cancel`, {})
       .pipe(map(response => response.data!));
   }
 

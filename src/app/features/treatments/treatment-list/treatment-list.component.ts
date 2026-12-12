@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ import { TD, TD_ACTIONS, TD_FIRST, TH, TH_FIRST } from '../../../shared/form-sty
           <p class="mt-2 text-sm text-gray-700">Treatments given during visits.</p>
         </div>
         <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-          <a routerLink="/treatments/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('treatments')" routerLink="/treatments/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
             Add Treatment
           </a>
         </div>
@@ -59,8 +60,8 @@ import { TD, TD_ACTIONS, TD_FIRST, TH, TH_FIRST } from '../../../shared/form-sty
               <td class="${TD}">{{ t.duration ? t.duration + (t.duration === 1 ? ' day' : ' days') : '—' }}</td>
               <td class="${TD}">{{ t.cost ? (t.cost | currency) : '—' }}</td>
               <td class="${TD_ACTIONS}">
-                <a [routerLink]="['/treatments', t.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
-                <button (click)="deleteTreatment(t)" [disabled]="deletingId === t.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
+                <a *ngIf="perm.canWrite('treatments')" [routerLink]="['/treatments', t.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                <button *ngIf="perm.canDelete('treatments')" (click)="deleteTreatment(t)" [disabled]="deletingId === t.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
               </td>
             </tr>
             <tr *ngIf="filtered.length === 0">
@@ -73,6 +74,8 @@ import { TD, TD_ACTIONS, TD_FIRST, TH, TH_FIRST } from '../../../shared/form-sty
   `
 })
 export class TreatmentListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   treatments: Treatment[] = [];
   recordLabels = new Map<number, string>();
   searchQuery = '';

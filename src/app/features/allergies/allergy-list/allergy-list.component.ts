@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,7 @@ import { forkJoin } from 'rxjs';
           <p class="mt-2 text-sm text-gray-700">A list of all recorded pet allergies and their severity.</p>
         </div>
         <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-          <a routerLink="/allergies/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('allergies')" routerLink="/allergies/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
             Add Allergy
           </a>
         </div>
@@ -71,8 +72,9 @@ import { forkJoin } from 'rxjs';
                     <td class="px-3 py-4 text-sm text-gray-500 max-w-xs truncate">{{ allergy.reaction }}</td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatDate(allergy.diagnosed_date) }}</td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a [routerLink]="['/allergies', allergy.allergy_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button (click)="deleteAllergy(allergy.allergy_id!)" class="text-red-600 hover:text-red-900">Delete</button>
+                      <a *ngIf="perm.canWrite('allergies')" [routerLink]="['/allergies', allergy.allergy_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button *ngIf="perm.canWrite('allergies')" (click)="toggleActive(allergy)" class="text-gray-600 hover:text-gray-900 mr-4">{{ allergy.is_active ? 'Deactivate' : 'Reactivate' }}</button>
+                      <button *ngIf="perm.canDelete('allergies')" (click)="deleteAllergy(allergy.allergy_id!)" class="text-red-600 hover:text-red-900">Delete</button>
                     </td>
                   </tr>
                   <tr *ngIf="filteredAllergies.length === 0">
@@ -88,6 +90,8 @@ import { forkJoin } from 'rxjs';
   `
 })
 export class AllergyListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   allergies: Allergy[] = [];
   filteredAllergies: Allergy[] = [];
   pets: Pet[] = [];
@@ -170,17 +174,24 @@ export class AllergyListComponent implements OnInit {
     return formatApiDate(date);
   }
 
+  /** Deactivating keeps the allergy in the pet's history but marks it as no longer current. */
+  toggleActive(allergy: Allergy): void {
+    const id = allergy.allergy_id!;
+    const request = allergy.is_active
+      ? this.allergyService.deactivateAllergy(id)
+      : this.allergyService.reactivateAllergy(id);
+    request.subscribe(updated => {
+      this.allergies = this.allergies.map(a => a.allergy_id === id ? updated : a);
+      this.onSearch();
+    });
+  }
+
   deleteAllergy(id: number): void {
     if (!confirm('Are you sure you want to delete this allergy record?')) return;
-    this.allergyService.deleteAllergy(id).subscribe({
-      next: () => {
-        this.allergies = this.allergies.filter(a => a.allergy_id !== id);
-        this.onSearch();
-      },
-      error: (error) => {
-        alert('Failed to delete allergy');
-        console.error(error);
-      }
+    // Errors are reported by the error interceptor.
+    this.allergyService.deleteAllergy(id).subscribe(() => {
+      this.allergies = this.allergies.filter(a => a.allergy_id !== id);
+      this.onSearch();
     });
   }
 }

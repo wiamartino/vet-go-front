@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Observable, catchError, combineLatest, forkJoin, map, of } from 'rxjs';
@@ -30,6 +31,8 @@ function countOrNull<T>(source: Observable<T[]>): Observable<number | null> {
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent extends CancellableComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   stats: DashboardStats = {
     totalClients: 0,
     appointmentsToday: 0,

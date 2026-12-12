@@ -20,6 +20,7 @@
           <div class="ml-3 relative">
             <div class="flex items-center space-x-4">
               <span class="text-sm text-gray-700">{{ currentUser?.name }}</span>
+              <span *ngIf="roleLabel" class="inline-flex rounded-full bg-indigo-50 px-2 text-xs font-semibold leading-5 text-indigo-700">{{ roleLabel }}</span>
               <button
                 (click)="logout()"
                 class="text-sm text-gray-700 hover:text-gray-900 focus:outline-none"
@@ -41,7 +42,7 @@
     >
       <nav class="mt-5 px-2">
         <a
-          *ngFor="let item of menuItems"
+          *ngFor="let item of visibleMenuItems"
           [routerLink]="item.route"
           routerLinkActive="bg-indigo-50 text-indigo-600"
           class="group flex items-center px-2 py-2 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-50 hover:text-gray-900 mb-1"

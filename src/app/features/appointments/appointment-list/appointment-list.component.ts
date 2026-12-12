@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -18,7 +19,7 @@ import { Appointment, AppointmentStatus } from '../../../models';
           <p class="mt-2 text-sm text-gray-700">Schedule and manage appointments</p>
         </div>
         <div class="mt-4 sm:mt-0">
-          <a routerLink="/appointments/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('appointments')" routerLink="/appointments/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
             Schedule Appointment
           </a>
         </div>
@@ -54,8 +55,8 @@ import { Appointment, AppointmentStatus } from '../../../models';
                       <span [class]="statusClass(appointment.status)">{{ (appointment.status || 'scheduled').replace('_', ' ') | titlecase }}</span>
                     </td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a *ngIf="canEdit(appointment)" [routerLink]="['/appointments', appointment.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button (click)="deleteAppointment(appointment.id!)" class="text-red-600 hover:text-red-900">Delete</button>
+                      <a *ngIf="(canEdit(appointment)) && perm.canWrite('appointments')" [routerLink]="['/appointments', appointment.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button *ngIf="perm.canDelete('appointments')" (click)="deleteAppointment(appointment.id!)" class="text-red-600 hover:text-red-900">Delete</button>
                     </td>
                   </tr>
                   <tr *ngIf="appointments.length === 0">
@@ -71,6 +72,8 @@ import { Appointment, AppointmentStatus } from '../../../models';
   `
 })
 export class AppointmentListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   appointments: Appointment[] = [];
   petMap = new Map<number, string>();
   isLoading = true;

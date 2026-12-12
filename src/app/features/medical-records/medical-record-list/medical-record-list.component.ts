@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -19,7 +20,7 @@ import { MedicalRecord } from '../../../models';
           <p class="mt-2 text-sm text-gray-700">Visit history, diagnoses and vitals</p>
         </div>
         <div class="mt-4 sm:mt-0">
-          <a routerLink="/medical-records/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('medical-records')" routerLink="/medical-records/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
             Add Record
           </a>
         </div>
@@ -48,7 +49,7 @@ import { MedicalRecord } from '../../../models';
                     <td class="px-3 py-4 text-sm text-gray-500 max-w-xs truncate">{{ record.chief_complaint }}</td>
                     <td class="px-3 py-4 text-sm text-gray-500 max-w-xs truncate">{{ record.diagnosis }}</td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a [routerLink]="['/medical-records', record.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                      <a *ngIf="perm.canWrite('medical-records')" [routerLink]="['/medical-records', record.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
                     </td>
                   </tr>
                   <tr *ngIf="records.length === 0">
@@ -64,6 +65,8 @@ import { MedicalRecord } from '../../../models';
   `
 })
 export class MedicalRecordListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   records: MedicalRecord[] = [];
   petMap = new Map<number, string>();
   isLoading = true;

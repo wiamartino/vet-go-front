@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const MEDICAL_RECORDS_ROUTES: Routes = [
   { 
@@ -6,11 +7,11 @@ export const MEDICAL_RECORDS_ROUTES: Routes = [
     loadComponent: () => import('./medical-record-list/medical-record-list.component').then(m => m.MedicalRecordListComponent)
   },
   { 
-    path: 'new', 
+    path: 'new', canActivate: [permissionGuard], data: { permission: ['write', 'medical-records'] },
     loadComponent: () => import('./medical-record-form/medical-record-form.component').then(m => m.MedicalRecordFormComponent)
   },
   {
-    path: ':id/edit',
+    path: ':id/edit', canActivate: [permissionGuard], data: { permission: ['write', 'medical-records'] },
     loadComponent: () => import('./medical-record-form/medical-record-form.component').then(m => m.MedicalRecordFormComponent)
   }
 ];

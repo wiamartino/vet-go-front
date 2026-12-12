@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +16,8 @@ import { CancellableComponent } from '../../../core/utils/request-cancellation.u
   styleUrls: ['./client-list.component.scss']
 })
 export class ClientListComponent extends CancellableComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   clients: Client[] = [];
   filteredClients: Client[] = [];
   searchTerm = '';

@@ -1,14 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Allergy, AllergySeverity, ApiResponse, Pet } from '../../models';
+import { Allergy, AllergySeverity, ApiResponse } from '../../models';
 
-/**
- * Allergies live in client-service. It has no "list all" or "get by id"
- * endpoint, only allergies per pet (GET /pets/:id/allergies), so those two
- * operations are built from the per-pet lists.
- */
+/** Allergies live in client-service. */
 @Injectable({
   providedIn: 'root'
 })
@@ -18,24 +14,14 @@ export class AllergyService {
 
   constructor(private http: HttpClient) {}
 
-  /** All allergies: one request for the pets, then one per pet. */
   getAllAllergies(): Observable<Allergy[]> {
-    return this.http.get<ApiResponse<Pet[]>>(this.petsUrl).pipe(
-      map(response => response.data || []),
-      switchMap(pets => pets.length
-        ? forkJoin(pets.map(pet => this.getAllergiesByPetId(pet.pet_id!)))
-        : of([] as Allergy[][])),
-      map(lists => lists.flat())
-    );
+    return this.http.get<ApiResponse<Allergy[]>>(this.apiUrl)
+      .pipe(map(response => response.data || []));
   }
 
   getAllergyById(id: number): Observable<Allergy> {
-    return this.getAllAllergies().pipe(
-      switchMap(allergies => {
-        const allergy = allergies.find(a => a.allergy_id === id);
-        return allergy ? of(allergy) : throwError(() => new Error('Allergy not found'));
-      })
-    );
+    return this.http.get<ApiResponse<Allergy>>(`${this.apiUrl}/${id}`)
+      .pipe(map(response => response.data!));
   }
 
   getAllergiesByPetId(petId: number): Observable<Allergy[]> {
@@ -49,9 +35,8 @@ export class AllergyService {
   }
 
   getAllergiesBySeverity(severity: AllergySeverity): Observable<Allergy[]> {
-    return this.getAllAllergies().pipe(
-      map(allergies => allergies.filter(a => a.severity === severity))
-    );
+    return this.http.get<ApiResponse<Allergy[]>>(`${this.apiUrl}/severity?severity=${severity}`)
+      .pipe(map(response => response.data || []));
   }
 
   createAllergy(allergy: Allergy): Observable<Allergy> {
@@ -62,6 +47,17 @@ export class AllergyService {
   /** Full replace: send every field, including is_active. */
   updateAllergy(id: number, allergy: Allergy): Observable<Allergy> {
     return this.http.put<ApiResponse<Allergy>>(`${this.apiUrl}/${id}`, allergy)
+      .pipe(map(response => response.data!));
+  }
+
+  /** Mark an allergy as no longer active (kept in the history). */
+  deactivateAllergy(id: number): Observable<Allergy> {
+    return this.http.patch<ApiResponse<Allergy>>(`${this.apiUrl}/${id}/deactivate`, {})
+      .pipe(map(response => response.data!));
+  }
+
+  reactivateAllergy(id: number): Observable<Allergy> {
+    return this.http.patch<ApiResponse<Allergy>>(`${this.apiUrl}/${id}/reactivate`, {})
       .pipe(map(response => response.data!));
   }
 

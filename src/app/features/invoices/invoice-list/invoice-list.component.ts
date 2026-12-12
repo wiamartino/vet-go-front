@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ import { Invoice, Client } from '../../../models';
           <p class="mt-2 text-sm text-gray-700">Manage all invoices for appointments.</p>
         </div>
         <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-          <a routerLink="/invoices/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+          <a *ngIf="perm.canWrite('invoices')" routerLink="/invoices/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
             Create Invoice
           </a>
         </div>
@@ -133,7 +134,7 @@ import { Invoice, Client } from '../../../models';
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
                       <p class="mt-2">No invoices found</p>
-                      <a routerLink="/invoices/new" class="mt-2 inline-block text-indigo-600 hover:text-indigo-500">Create an invoice</a>
+                      <a *ngIf="perm.canWrite('invoices')" routerLink="/invoices/new" class="mt-2 inline-block text-indigo-600 hover:text-indigo-500">Create an invoice</a>
                     </td>
                   </tr>
                   <tr *ngFor="let invoice of filteredInvoices" class="hover:bg-gray-50">
@@ -159,9 +160,9 @@ import { Invoice, Client } from '../../../models';
                       <span [class]="statusClass(invoice.status)">{{ (invoice.status || 'pending') | titlecase }}</span>
                     </td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a *ngIf="isEditable(invoice)" [routerLink]="['/invoices', invoice.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button *ngIf="isEditable(invoice)" (click)="cancelInvoice(invoice)" class="text-gray-600 hover:text-gray-900 mr-4">Cancel</button>
-                      <button *ngIf="isDeletable(invoice)" (click)="deleteInvoice(invoice)" class="text-red-600 hover:text-red-900" [disabled]="deletingId === invoice.id">
+                      <a *ngIf="(isEditable(invoice)) && perm.canWrite('invoices')" [routerLink]="['/invoices', invoice.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button *ngIf="(isEditable(invoice)) && perm.canWrite('invoices')" (click)="cancelInvoice(invoice)" class="text-gray-600 hover:text-gray-900 mr-4">Cancel</button>
+                      <button *ngIf="(isDeletable(invoice)) && perm.canDelete('invoices')" (click)="deleteInvoice(invoice)" class="text-red-600 hover:text-red-900" [disabled]="deletingId === invoice.id">
                         {{ deletingId === invoice.id ? 'Deleting...' : 'Delete' }}
                       </button>
                     </td>
@@ -211,6 +212,8 @@ import { Invoice, Client } from '../../../models';
   `
 })
 export class InvoiceListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   invoices: Invoice[] = [];
   filteredInvoices: Invoice[] = [];
   clients: Client[] = [];

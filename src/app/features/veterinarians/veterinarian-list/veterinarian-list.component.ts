@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { VeterinarianService } from '../../../services/veterinarian.service';
@@ -12,6 +13,8 @@ import { Veterinarian } from '../../../models';
   styleUrls: ['./veterinarian-list.component.scss']
 })
 export class VeterinarianListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   veterinarians: Veterinarian[] = [];
   isLoading = true;
 

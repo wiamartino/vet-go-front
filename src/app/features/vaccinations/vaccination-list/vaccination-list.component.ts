@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -28,7 +29,7 @@ const STATUS_BADGE: Record<VaccinationStatus, string> = {
           <p class="mt-2 text-sm text-gray-700">Scheduled and given vaccinations, with due dates.</p>
         </div>
         <div class="mt-4 sm:mt-0">
-          <a routerLink="/vaccinations/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('vaccinations')" routerLink="/vaccinations/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
             Schedule Vaccination
           </a>
         </div>
@@ -82,10 +83,10 @@ const STATUS_BADGE: Record<VaccinationStatus, string> = {
                   <td class="${TD}">{{ formatDate(v.date_administered) || '—' }}</td>
                   <td class="${TD}" [ngClass]="{ 'text-red-600 font-medium': isOverdue(v) }">{{ formatDate(v.next_due_date) || '—' }}</td>
                   <td class="${TD_ACTIONS}">
-                    <button *ngIf="v.status === 'scheduled'" (click)="startCompleting(v)" class="text-green-700 hover:text-green-900">Mark given</button>
-                    <a [routerLink]="['/vaccinations', v.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
-                    <button *ngIf="v.status === 'scheduled'" (click)="cancel(v)" [disabled]="busyId === v.id" class="text-gray-600 hover:text-gray-900 disabled:opacity-50">Cancel</button>
-                    <button (click)="remove(v)" [disabled]="busyId === v.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
+                    <button *ngIf="(v.status === 'scheduled') && perm.canWrite('vaccinations')" (click)="startCompleting(v)" class="text-green-700 hover:text-green-900">Mark given</button>
+                    <a *ngIf="perm.canWrite('vaccinations')" [routerLink]="['/vaccinations', v.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                    <button *ngIf="(v.status === 'scheduled') && perm.canWrite('vaccinations')" (click)="cancel(v)" [disabled]="busyId === v.id" class="text-gray-600 hover:text-gray-900 disabled:opacity-50">Cancel</button>
+                    <button *ngIf="perm.canDelete('vaccinations')" (click)="remove(v)" [disabled]="busyId === v.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
                   </td>
                 </tr>
                 <tr *ngIf="completingId === v.id" class="bg-green-50">
@@ -121,6 +122,8 @@ const STATUS_BADGE: Record<VaccinationStatus, string> = {
   `
 })
 export class VaccinationListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   vaccinations: Vaccination[] = [];
   veterinarians: Veterinarian[] = [];
   petMap = new Map<number, string>();

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const PETS_ROUTES: Routes = [
   { 
@@ -6,7 +7,7 @@ export const PETS_ROUTES: Routes = [
     loadComponent: () => import('./pet-list/pet-list.component').then(m => m.PetListComponent)
   },
   { 
-    path: 'new', 
+    path: 'new', canActivate: [permissionGuard], data: { permission: ['write', 'pets'] },
     loadComponent: () => import('./pet-form/pet-form.component').then(m => m.PetFormComponent)
   },
   { 
@@ -14,7 +15,7 @@ export const PETS_ROUTES: Routes = [
     loadComponent: () => import('./pet-detail/pet-detail.component').then(m => m.PetDetailComponent)
   },
   { 
-    path: ':id/edit', 
+    path: ':id/edit', canActivate: [permissionGuard], data: { permission: ['write', 'pets'] },
     loadComponent: () => import('./pet-form/pet-form.component').then(m => m.PetFormComponent)
   }
 ];

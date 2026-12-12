@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const TREATMENTS_ROUTES: Routes = [
   { 
@@ -6,11 +7,11 @@ export const TREATMENTS_ROUTES: Routes = [
     loadComponent: () => import('./treatment-list/treatment-list.component').then(m => m.TreatmentListComponent)
   },
   { 
-    path: 'new', 
+    path: 'new', canActivate: [permissionGuard], data: { permission: ['write', 'treatments'] },
     loadComponent: () => import('./treatment-form/treatment-form.component').then(m => m.TreatmentFormComponent)
   },
   { 
-    path: ':id/edit', 
+    path: ':id/edit', canActivate: [permissionGuard], data: { permission: ['write', 'treatments'] },
     loadComponent: () => import('./treatment-form/treatment-form.component').then(m => m.TreatmentFormComponent)
   }
 ];

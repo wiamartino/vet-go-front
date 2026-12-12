@@ -1,13 +1,11 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { LoginComponent } from './features/auth/login/login.component';
-import { RegisterComponent } from './features/auth/register/register.component';
 import { LayoutComponent } from './shared/components/layout/layout.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
-  { path: 'register', component: RegisterComponent },
   {
     path: '',
     component: LayoutComponent,
@@ -58,6 +56,10 @@ export const routes: Routes = [
       { 
         path: 'medications', 
         loadChildren: () => import('./features/medications/medications.routes').then(m => m.MEDICATIONS_ROUTES)
+      },
+      {
+        path: 'staff',
+        loadChildren: () => import('./features/staff/staff.routes').then(m => m.STAFF_ROUTES)
       }
     ]
   },

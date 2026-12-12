@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ import { CancellableComponent } from '../../../core/utils/request-cancellation.u
           <p class="mt-2 text-sm text-gray-700">A list of all registered pets.</p>
         </div>
         <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-          <a routerLink="/pets/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('pets')" routerLink="/pets/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">
             Add Pet
           </a>
         </div>
@@ -57,8 +58,8 @@ import { CancellableComponent } from '../../../core/utils/request-cancellation.u
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ getOwnerName(pet.client_id) }}</td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                       <a [routerLink]="['/pets', pet.pet_id]" class="text-indigo-600 hover:text-indigo-900 mr-4">View</a>
-                      <a [routerLink]="['/pets', pet.pet_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button (click)="deletePet(pet.pet_id!)" class="text-red-600 hover:text-red-900">Delete</button>
+                      <a *ngIf="perm.canWrite('pets')" [routerLink]="['/pets', pet.pet_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button *ngIf="perm.canDelete('pets')" (click)="deletePet(pet.pet_id!)" class="text-red-600 hover:text-red-900">Delete</button>
                     </td>
                   </tr>
                   <tr *ngIf="filteredPets.length === 0">
@@ -74,6 +75,8 @@ import { CancellableComponent } from '../../../core/utils/request-cancellation.u
   `
 })
 export class PetListComponent extends CancellableComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   pets: Pet[] = [];
   filteredPets: Pet[] = [];
   clients: Client[] = [];

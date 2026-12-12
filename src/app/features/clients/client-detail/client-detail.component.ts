@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ClientService } from '../../../core/services/client.service';
@@ -13,6 +14,8 @@ import { Client, Pet } from '../../../models';
   styleUrls: ['./client-detail.component.scss']
 })
 export class ClientDetailComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   client: Client | null = null;
   pets: Pet[] = [];
   isLoading = true;

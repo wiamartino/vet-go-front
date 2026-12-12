@@ -2,7 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-import { User } from '../../../models';
+import { USER_ROLES, User } from '../../../models';
+import { can } from '../../../core/auth/permissions';
 
 @Component({
   selector: 'app-layout',
@@ -29,6 +30,19 @@ export class LayoutComponent implements OnInit {
     { label: 'Treatments', route: '/treatments', icon: 'pills' },
     { label: 'Medications', route: '/medications', icon: 'prescription' }
   ];
+
+  /** Admin-only pages. */
+  private adminItems = [
+    { label: 'Staff accounts', route: '/staff', icon: 'user-shield' }
+  ];
+
+  get visibleMenuItems() {
+    return can(this.currentUser?.role, 'write', 'staff') ? [...this.menuItems, ...this.adminItems] : this.menuItems;
+  }
+
+  get roleLabel(): string {
+    return USER_ROLES.find(r => r.value === this.currentUser?.role)?.label || '';
+  }
 
   constructor(
     private authService: AuthService,

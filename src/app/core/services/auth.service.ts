@@ -1,10 +1,10 @@
 import { Injectable, Inject, NgZone, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, BehaviorSubject, tap, catchError, throwError, switchMap } from 'rxjs';
+import { Observable, BehaviorSubject, tap, catchError, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { AuthResponse, JwtClaims, LoginData, LoginRequest, RegisterRequest, User } from '../../models';
+import { AuthResponse, JwtClaims, LoginData, LoginRequest, RefreshData, User } from '../../models';
 
 const TOKEN_KEY = 'jwt_token';
 const USER_KEY = 'auth_user';
@@ -12,11 +12,14 @@ const USER_KEY = 'auth_user';
 /**
  * Authentication against the vet-go auth-service (via the API gateway).
  *
- * - POST /auth/login    -> { token, user_id, email, name, role, created_at }
- * - POST /auth/register -> { message } (no token; we log in right after)
- * - POST /auth/refresh  -> { token }; takes the current, still-valid token in
- *   the Authorization header. There are no refresh tokens, so the session is
- *   refreshed shortly before the token expires.
+ * - POST /auth/login   -> { token, user_id, email, name, role, created_at }
+ * - POST /auth/refresh -> { token, role }; takes the current, still-valid token
+ *   in the Authorization header. There are no refresh tokens, so the session is
+ *   refreshed shortly before the token expires. The backend reloads the
+ *   account, so a role changed by an admin applies from the next refresh.
+ *
+ * There is no public sign-up: accounts are clinic staff, created by an admin
+ * (see StaffService).
  */
 @Injectable({
   providedIn: 'root'
@@ -73,17 +76,6 @@ export class AuthService {
   }
 
   /**
-   * Create the account, then log in with the same credentials, because the
-   * register endpoint does not return a token.
-   */
-  register(userData: RegisterRequest): Observable<AuthResponse<LoginData>> {
-    return this.http.post<AuthResponse<{ message: string }>>(`${this.authUrl}/register`, userData)
-      .pipe(
-        switchMap(() => this.login({ email: userData.email, password: userData.password }))
-      );
-  }
-
-  /**
    * Clear the session. Pass navigate = false when the caller handles the redirect itself.
    */
   logout(navigate = true): void {
@@ -102,7 +94,7 @@ export class AuthService {
   /**
    * Exchange the current (still valid) token for a new one.
    */
-  refreshToken(): Observable<AuthResponse<{ token: string }>> {
+  refreshToken(): Observable<AuthResponse<RefreshData>> {
     const token = this.getToken();
     if (!token) {
       return throwError(() => new Error('No token to refresh'));
@@ -110,12 +102,16 @@ export class AuthService {
 
     this.isRefreshing = true;
 
-    return this.http.post<AuthResponse<{ token: string }>>(`${this.authUrl}/refresh`, {}, {
+    return this.http.post<AuthResponse<RefreshData>>(`${this.authUrl}/refresh`, {}, {
       headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
     }).pipe(
       tap(response => {
         if (response.status === 'success' && response.data?.token) {
           this.setToken(response.data.token);
+          const user = this.getCurrentUser();
+          if (user && response.data.role && user.role !== response.data.role) {
+            this.setUser({ ...user, role: response.data.role });
+          }
           // Restart refresh timer with new token
           this.startTokenRefreshTimer();
         }

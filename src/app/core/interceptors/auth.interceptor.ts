@@ -16,9 +16,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next): Observable<HttpEv
   const authService = inject(AuthService);
   
   // Skip auth header for auth endpoints
-  if (req.url.includes('/auth/login') || 
-      req.url.includes('/auth/register') || 
-      req.url.includes('/auth/refresh')) {
+  if (req.url.includes('/auth/login') || req.url.includes('/auth/refresh')) {
     return next(req);
   }
 

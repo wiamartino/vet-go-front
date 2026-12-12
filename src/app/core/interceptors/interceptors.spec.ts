@@ -12,7 +12,7 @@ import { environment } from '../../../environments/environment';
 /** Builds an unsigned JWT whose payload expires in `secondsFromNow`. */
 function fakeJwt(secondsFromNow: number): string {
   const payload = btoa(JSON.stringify({
-    user_id: 1, email: 'a@b.c', role: 'user', exp: Math.floor(Date.now() / 1000) + secondsFromNow
+    user_id: 1, email: 'a@b.c', role: 'receptionist', exp: Math.floor(Date.now() / 1000) + secondsFromNow
   })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); // base64url, like real JWTs
   return `x.${payload}.y`;
 }
@@ -64,7 +64,7 @@ describe('HTTP interceptors (as configured in app.config)', () => {
     auth.login({ email: 'a@b.c', password: 'secret12' }).subscribe();
     httpMock.expectOne(`${environment.authUrl}/login`).flush({
       status: 'success',
-      data: { token, user_id: 7, email: 'a@b.c', name: 'Ann', role: 'user', created_at: '2026-01-01T00:00:00Z' }
+      data: { token, user_id: 7, email: 'a@b.c', name: 'Ann', role: 'receptionist', created_at: '2026-01-01T00:00:00Z' }
     });
 
     expect(auth.getToken()).toBe(token);
@@ -72,17 +72,30 @@ describe('HTTP interceptors (as configured in app.config)', () => {
     expect(JSON.parse(localStorage.getItem('auth_user')!).name).toBe('Ann');
   });
 
-  it('logs in after registering, since register returns no token', () => {
-    let done = false;
-    auth.register({ name: 'Ann', email: 'a@b.c', password: 'secret12' }).subscribe(() => done = true);
-    httpMock.expectOne(`${environment.authUrl}/register`)
-      .flush({ status: 'success', data: { message: 'User registered successfully' } }, { status: 201, statusText: 'Created' });
-    const login = httpMock.expectOne(`${environment.authUrl}/login`);
-    expect(login.request.body).toEqual({ email: 'a@b.c', password: 'secret12' });
-    login.flush({ status: 'success', data: { token: fakeJwt(3600), user_id: 1, email: 'a@b.c', name: 'Ann', role: 'user' } });
+  it('updates the stored role when a refresh returns a changed role', () => {
+    auth.login({ email: 'a@b.c', password: 'secret12' }).subscribe();
+    httpMock.expectOne(`${environment.authUrl}/login`)
+      .flush({ status: 'success', data: { token: fakeJwt(3600), user_id: 7, email: 'a@b.c', name: 'Ann', role: 'receptionist' } });
 
-    expect(done).toBeTrue();
-    expect(auth.isAuthenticated()).toBeTrue();
+    auth.refreshToken().subscribe();
+    httpMock.expectOne(`${environment.authUrl}/refresh`)
+      .flush({ status: 'success', data: { token: fakeJwt(3600), role: 'admin' } });
+
+    expect(auth.getCurrentUser()?.role).toBe('admin');
+    expect(JSON.parse(localStorage.getItem('auth_user')!).role).toBe('admin');
+  });
+
+  it("shows the backend's message when a role is not allowed (403)", () => {
+    localStorage.setItem('jwt_token', fakeJwt(3600));
+    const error = spyOn(notifications, 'error').and.callThrough();
+    const logout = spyOn(auth, 'logout').and.callThrough();
+
+    http.delete(`${apiUrl}/1`).subscribe({ error: () => {} });
+    httpMock.expectOne(`${apiUrl}/1`)
+      .flush({ status: 'error', code: 'FORBIDDEN', message: 'Your role is not allowed to do this' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(error).toHaveBeenCalledOnceWith('Your role is not allowed to do this', 'Access Denied');
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('refreshes the token on 401 and retries the request without logging out', () => {
@@ -97,7 +110,7 @@ describe('HTTP interceptors (as configured in app.config)', () => {
     const refresh = httpMock.expectOne(`${environment.authUrl}/refresh`);
     // The auth service refreshes the token sent in the Authorization header
     expect(refresh.request.headers.get('Authorization')).toBe(`Bearer ${oldToken}`);
-    refresh.flush({ status: 'success', data: { token: newToken } });
+    refresh.flush({ status: 'success', data: { token: newToken, role: 'receptionist' } });
     const retried = httpMock.expectOne(apiUrl);
     expect(retried.request.headers.get('Authorization')).toBe(`Bearer ${newToken}`);
     retried.flush({ status: 'success', data: [] });

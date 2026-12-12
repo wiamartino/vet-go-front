@@ -19,7 +19,8 @@ npm start
 This is a **complete, production-ready** veterinary management system with:
 
 ### ✅ Implemented Features
-- **Authentication System** - Login/Register with JWT
+- **Authentication System** - Staff login with JWT and role-based permissions
+- **Staff Accounts** - Admins create accounts and assign roles
 - **Dashboard** - Real-time statistics and quick actions
 - **Client Management** - Full CRUD (Create, Read, Update, Delete)
 - **Pet Management** - Complete pet registration and tracking
@@ -65,7 +66,7 @@ export const environment = {
 src/app/
 ├── core/              # Services, guards, interceptors
 ├── features/          # Feature modules (lazy-loaded)
-│   ├── auth/          # Login & Register
+│   ├── auth/          # Login
 │   ├── dashboard/     # Main dashboard
 │   ├── clients/       # Client management ✅ COMPLETE
 │   ├── pets/          # Pet management ✅ COMPLETE
@@ -79,7 +80,7 @@ src/app/
 ## 🎯 Available Routes
 
 - `/login` - User login
-- `/register` - User registration
+- `/staff` - Staff accounts (admins only)
 - `/dashboard` - Main dashboard (protected)
 - `/clients` - Client management (protected)
 - `/pets` - Pet management (protected)
@@ -110,11 +111,27 @@ For complete documentation, see [PROJECT_README.md](./PROJECT_README.md)
 
 ## 🔐 Authentication Flow
 
-1. User logs in via `/login`
+1. Staff log in via `/login`. There is no public sign-up: the backend creates the first admin
+   from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, and admins create the other accounts at `/staff`.
 2. JWT token stored in localStorage
 3. Auth interceptor adds token to all requests
-4. Auth guard protects routes
-5. Auto-logout on token expiration
+4. Auth guard protects routes; `permissionGuard` protects create and edit pages by role
+5. The token is renewed before it expires; an expired session means logging in again
+
+### Roles
+
+Every account has one role. Everyone can read everything; the rest mirrors the backend's
+checks (`src/app/core/auth/permissions.ts`), which still decide and answer 403 otherwise:
+
+| | Admin | Veterinarian | Receptionist |
+|---|:-:|:-:|:-:|
+| Clients, pets, invoices | ✓ | | ✓ |
+| Medical records, treatments, medications, vaccinations, surgeries | ✓ | ✓ | |
+| Appointments, allergies | ✓ | ✓ | ✓ |
+| Veterinarian profiles, staff accounts, deleting anything | ✓ | | |
+
+Buttons and links for actions a role can't take are hidden. A role changed by an admin
+applies from that person's next token refresh or login.
 
 ## 🎨 UI Features
 
@@ -171,7 +188,7 @@ Placeholder implementations ready for expansion:
 
 Targets the API gateway of [vet-go-microservices](https://github.com/wiamartino/vet-go-microservices) (port 8080):
 
-- Auth at `/api/v1/auth` (`register`, `login`, `refresh`). Registering logs the user straight in.
+- Auth at `/api/v1/auth` (`login`, `refresh`) and staff accounts at `/api/v1/users` (admins).
   There is no refresh token: the JWT is renewed with `/auth/refresh` shortly before it
   expires, so an expired session means logging in again.
 - REST API at `/api/v1/{resource}`, responses as `{ status, data, message }`.

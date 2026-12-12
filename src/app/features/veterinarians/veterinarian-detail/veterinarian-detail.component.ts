@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { VeterinarianService } from '../../../services/veterinarian.service';
@@ -35,10 +36,10 @@ import { Veterinarian } from '../../../models';
             </div>
           </div>
           <div class="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <a [routerLink]="['/veterinarians', veterinarian.id, 'edit']" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <a *ngIf="perm.canWrite('veterinarians')" [routerLink]="['/veterinarians', veterinarian.id, 'edit']" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
               Edit
             </a>
-            <button (click)="deleteVeterinarian()" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700">
+            <button *ngIf="perm.canDelete('veterinarians')" (click)="deleteVeterinarian()" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700">
               Delete
             </button>
           </div>
@@ -96,6 +97,8 @@ import { Veterinarian } from '../../../models';
   `
 })
 export class VeterinarianDetailComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   veterinarian?: Veterinarian;
   isLoading = true;
   errorMessage = '';

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const INVOICES_ROUTES: Routes = [
   { 
@@ -6,11 +7,11 @@ export const INVOICES_ROUTES: Routes = [
     loadComponent: () => import('./invoice-list/invoice-list.component').then(m => m.InvoiceListComponent)
   },
   { 
-    path: 'new', 
+    path: 'new', canActivate: [permissionGuard], data: { permission: ['write', 'invoices'] },
     loadComponent: () => import('./invoice-form/invoice-form.component').then(m => m.InvoiceFormComponent)
   },
   { 
-    path: ':id/edit', 
+    path: ':id/edit', canActivate: [permissionGuard], data: { permission: ['write', 'invoices'] },
     loadComponent: () => import('./invoice-form/invoice-form.component').then(m => m.InvoiceFormComponent)
   }
 ];

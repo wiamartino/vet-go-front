@@ -123,9 +123,7 @@ function shouldSkipRetry(req: any): boolean {
   }
 
   // Skip retry for authentication endpoints (handled separately)
-  if (req.url.includes('/auth/login') || 
-      req.url.includes('/auth/register') ||
-      req.url.includes('/auth/refresh')) {
+  if (req.url.includes('/auth/login') || req.url.includes('/auth/refresh')) {
     return true;
   }
 

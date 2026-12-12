@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { PermissionService } from '../../../core/auth/permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -28,7 +29,7 @@ const STATUS_BADGE: Record<SurgeryStatus, string> = {
           <p class="mt-2 text-sm text-gray-700">Scheduled, in-progress and past surgeries.</p>
         </div>
         <div class="mt-4 sm:mt-0">
-          <a routerLink="/surgeries/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
+          <a *ngIf="perm.canWrite('surgeries')" routerLink="/surgeries/new" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700">
             Schedule Surgery
           </a>
         </div>
@@ -74,11 +75,11 @@ const STATUS_BADGE: Record<SurgeryStatus, string> = {
                     <div *ngIf="s.follow_up_required && s.status === 'completed'" class="text-xs mt-1">Follow-up {{ s.follow_up_date ? (s.follow_up_date | date:'MMM d':'UTC') : 'needed' }}</div>
                   </td>
                   <td class="${TD_ACTIONS}">
-                    <button *ngIf="s.status === 'scheduled'" (click)="start(s)" [disabled]="busyId === s.id" class="text-yellow-700 hover:text-yellow-900 disabled:opacity-50">Start</button>
-                    <button *ngIf="isOpen(s)" (click)="startCompleting(s)" class="text-green-700 hover:text-green-900">Complete</button>
-                    <a [routerLink]="['/surgeries', s.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
-                    <button *ngIf="isOpen(s)" (click)="cancel(s)" [disabled]="busyId === s.id" class="text-gray-600 hover:text-gray-900 disabled:opacity-50">Cancel</button>
-                    <button (click)="remove(s)" [disabled]="busyId === s.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
+                    <button *ngIf="(s.status === 'scheduled') && perm.canWrite('surgeries')" (click)="start(s)" [disabled]="busyId === s.id" class="text-yellow-700 hover:text-yellow-900 disabled:opacity-50">Start</button>
+                    <button *ngIf="(isOpen(s)) && perm.canWrite('surgeries')" (click)="startCompleting(s)" class="text-green-700 hover:text-green-900">Complete</button>
+                    <a *ngIf="perm.canWrite('surgeries')" [routerLink]="['/surgeries', s.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                    <button *ngIf="(isOpen(s)) && perm.canWrite('surgeries')" (click)="cancel(s)" [disabled]="busyId === s.id" class="text-gray-600 hover:text-gray-900 disabled:opacity-50">Cancel</button>
+                    <button *ngIf="perm.canDelete('surgeries')" (click)="remove(s)" [disabled]="busyId === s.id" class="text-red-600 hover:text-red-900 disabled:opacity-50">Delete</button>
                   </td>
                 </tr>
                 <tr *ngIf="completingId === s.id" class="bg-green-50">
@@ -111,6 +112,8 @@ const STATUS_BADGE: Record<SurgeryStatus, string> = {
   `
 })
 export class SurgeryListComponent implements OnInit {
+  /** What the signed-in staff member's role may do; used by the template. */
+  readonly perm = inject(PermissionService);
   readonly statuses: SurgeryStatus[] = ['scheduled', 'in_progress', 'completed', 'cancelled'];
   surgeries: Surgery[] = [];
   petMap = new Map<number, string>();

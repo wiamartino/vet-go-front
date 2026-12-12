@@ -35,7 +35,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
               // Refresh failures are reported through the request that triggered them
               break;
             }
-            if (req.url.includes('/auth/login') || req.url.includes('/auth/register')) {
+            if (req.url.includes('/auth/login')) {
               // Bad credentials, not an expired session
               notificationService.error(
                 error.error?.error || error.error?.message || 'Invalid email or password.',
@@ -50,7 +50,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           case 403:
             // Forbidden
             notificationService.error(
-              'You do not have permission to perform this action.',
+              error.error?.message || 'You do not have permission to perform this action.',
               'Access Denied'
             );
             break;

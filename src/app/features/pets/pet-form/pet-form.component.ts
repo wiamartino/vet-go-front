@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { apiDateToInput, dateInputToApi } from '../../../core/utils/date.util';
 import { PetService } from '../../../core/services/pet.service';
 import { ClientService } from '../../../core/services/client.service';
 import { Pet, Client } from '../../../models';
@@ -125,7 +126,10 @@ export class PetFormComponent implements OnInit {
   }
 
   loadPet(id: number): void {
-    this.petService.getPetById(id).subscribe(pet => this.petForm.patchValue(pet));
+    this.petService.getPetById(id).subscribe(pet => this.petForm.patchValue({
+      ...pet,
+      date_of_birth: apiDateToInput(pet.date_of_birth)
+    }));
   }
 
   onSubmit(): void {
@@ -133,7 +137,8 @@ export class PetFormComponent implements OnInit {
     this.isLoading = true;
     const petData: Pet = {
       ...this.petForm.value,
-      client_id: Number(this.petForm.value.client_id)
+      client_id: Number(this.petForm.value.client_id),
+      date_of_birth: dateInputToApi(this.petForm.value.date_of_birth)
     };
     const operation = this.isEditMode
       ? this.petService.updatePet(this.petId!, petData)
@@ -141,7 +146,7 @@ export class PetFormComponent implements OnInit {
 
     operation.subscribe({
       next: (pet) => this.router.navigate(['/pets', pet.pet_id]),
-      error: () => { this.errorMessage = 'Failed to save pet'; this.isLoading = false; }
+      error: (error) => { this.errorMessage = error?.error?.message || 'Failed to save pet'; this.isLoading = false; }
     });
   }
 

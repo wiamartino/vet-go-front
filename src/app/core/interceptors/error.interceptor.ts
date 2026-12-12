@@ -84,6 +84,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
             );
             break;
 
+          case 501:
+            // Resource not migrated to a microservice yet; pages show their own notice
+            break;
+
           case 503:
             // Service unavailable
             notificationService.error(

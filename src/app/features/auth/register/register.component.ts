@@ -22,10 +22,10 @@ export class RegisterComponent {
     private router: Router
   ) {
     this.registerForm = this.fb.group({
-      name: ['', [Validators.required]],
-      // last_name: ['', [Validators.required]],
+      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      // The auth service rejects passwords shorter than 8 characters
+      password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', [Validators.required]]
     }, { validators: this.passwordMatchValidator });
   }
@@ -46,13 +46,10 @@ export class RegisterComponent {
     const { confirmPassword, ...userData } = this.registerForm.value;
 
     this.authService.register(userData).subscribe({
-      next: (response: any) => {
-        if (response.status === 'success') {
-          this.router.navigate(['/dashboard']);
-        } else {
-          this.errorMessage = response.message || 'Registration failed';
-        }
+      // register() also logs in, so a success means we have a session
+      next: () => {
         this.isLoading = false;
+        this.router.navigate(['/dashboard']);
       },
       error: (error: any) => {
         this.errorMessage = error.error?.message || 'Registration failed. Please try again.';
@@ -64,10 +61,6 @@ export class RegisterComponent {
   get name() {
     return this.registerForm.get('name');
   }
-
-  // get lastName() {
-  //   return this.registerForm.get('last_name');
-  // }
 
   get email() {
     return this.registerForm.get('email');

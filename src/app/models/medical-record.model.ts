@@ -1,22 +1,22 @@
-import { Appointment } from './appointment.model';
-import { Pet } from './pet.model';
-import { Veterinarian } from './veterinarian.model';
-
+// medical-service domain.MedicalRecord
 export interface MedicalRecord {
-  medical_record_id?: number;
+  id?: number;
   pet_id: number;
-  veterinarian_id: number;
   appointment_id?: number;
-  visit_date: string;
-  diagnosis: string;
-  symptoms?: string;
+  /** Visit date, RFC3339 (see core/utils/date.util). */
+  date: string;
+  /** Reason for the visit; required. */
+  chief_complaint: string;
+  diagnosis?: string;
   notes?: string;
+  /** kg */
   weight?: number;
+  /** °C */
   temperature?: number;
+  /** beats per minute */
   heart_rate?: number;
+  /** breaths per minute */
+  respiratory_rate?: number;
   created_at?: string;
   updated_at?: string;
-  appointment?: Appointment;
-  pet?: Pet;
-  veterinarian?: Veterinarian;
 }

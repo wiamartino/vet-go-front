@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { NotAvailableComponent } from '../../../shared/components/not-available/not-available.component';
 import { RouterModule } from '@angular/router';
 import { SurgeryService } from '../../../core/services/surgery.service';
 import { PetService } from '../../../core/services/pet.service';
@@ -9,7 +10,7 @@ import { Surgery } from '../../../models';
 @Component({
   selector: 'app-surgery-list',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [NotAvailableComponent, CommonModule, RouterModule],
   template: `
     <div class="px-4 sm:px-6 lg:px-8 py-8">
       <div class="sm:flex sm:items-center">
@@ -26,7 +27,8 @@ import { Surgery } from '../../../models';
       <div *ngIf="isLoading" class="flex justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
       </div>
-      <div *ngIf="!isLoading" class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <app-not-available *ngIf="notAvailable" resource="Surgeries" />
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
         <div class="bg-white overflow-hidden shadow rounded-lg">
           <div class="px-4 py-5 sm:p-6">
             <dt class="text-sm font-medium text-gray-500">Scheduled</dt>
@@ -46,7 +48,7 @@ import { Surgery } from '../../../models';
           </div>
         </div>
       </div>
-      <div *ngIf="!isLoading" class="mt-8 flex flex-col">
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 flex flex-col">
         <div class="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div class="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
             <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
@@ -87,6 +89,8 @@ export class SurgeryListComponent implements OnInit {
   statusCounts = { scheduled: 0, in_progress: 0, completed: 0 };
   petMap = new Map<number, string>();
   isLoading = true;
+  /** The gateway answered 501: not migrated to a microservice yet. */
+  notAvailable = false;
 
   constructor(
     private surgeryService: SurgeryService,
@@ -108,7 +112,10 @@ export class SurgeryListComponent implements OnInit {
         };
         this.isLoading = false;
       },
-      error: () => this.isLoading = false
+      error: (error) => {
+        this.notAvailable = error?.status === 501;
+        this.isLoading = false;
+      }
     });
   }
 

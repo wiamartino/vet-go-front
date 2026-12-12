@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { forkJoin, combineLatest } from 'rxjs';
+import { Observable, catchError, combineLatest, forkJoin, map, of } from 'rxjs';
 import { ClientService } from '../../core/services/client.service';
 import { AppointmentService } from '../../core/services/appointment.service';
 import { VaccinationService } from '../../core/services/vaccination.service';
@@ -12,8 +12,14 @@ import { CancellableComponent } from '../../core/utils/request-cancellation.util
 interface DashboardStats {
   totalClients: number;
   appointmentsToday: number;
-  vaccinationsDue: number;
-  scheduledSurgeries: number;
+  /** null when the backend does not serve this resource yet. */
+  vaccinationsDue: number | null;
+  scheduledSurgeries: number | null;
+}
+
+/** Count the items, or null if the request fails (e.g. 501 Not Implemented from the gateway). */
+function countOrNull<T>(source: Observable<T[]>): Observable<number | null> {
+  return source.pipe(map(items => items.length), catchError(() => of(null)));
 }
 
 @Component({
@@ -89,15 +95,16 @@ export class DashboardComponent extends CancellableComponent implements OnInit {
     this.autoCancel(forkJoin({
       clients: this.clientService.getAllClients(forceRefresh),
       appointments: this.appointmentService.getAppointmentsByDateRange(today.toISOString(), tomorrow.toISOString(), forceRefresh),
-      vaccinations: this.vaccinationService.getDueVaccinations(),
-      surgeries: this.surgeryService.getSurgeriesByStatus('scheduled')
+      // Not served by the microservices gateway yet: don't let them fail the whole dashboard
+      vaccinationsDue: countOrNull(this.vaccinationService.getDueVaccinations()),
+      scheduledSurgeries: countOrNull(this.surgeryService.getSurgeriesByStatus('scheduled'))
     })).subscribe({
       next: (data) => {
         this.stats = {
           totalClients: data.clients.length,
           appointmentsToday: data.appointments.length,
-          vaccinationsDue: data.vaccinations.length,
-          scheduledSurgeries: data.surgeries.length
+          vaccinationsDue: data.vaccinationsDue,
+          scheduledSurgeries: data.scheduledSurgeries
         };
       },
       error: (error) => {

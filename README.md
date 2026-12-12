@@ -45,7 +45,7 @@ This is a **complete, production-ready** veterinary management system with:
 
 - Node.js 18+ and npm
 - Angular CLI: `npm install -g @angular/cli`
-- Backend API running on `http://localhost:8080` (or configure in environments)
+- The [vet-go-microservices](https://github.com/wiamartino/vet-go-microservices) API gateway running on `http://localhost:8080` (or configure in environments)
 
 ## 🔧 Configuration
 
@@ -55,7 +55,7 @@ Update API endpoints in `src/environments/environment.ts`:
 export const environment = {
   production: false,
   apiUrl: 'http://localhost:8080/api/v1',
-  authUrl: 'http://localhost:8080/auth'
+  authUrl: 'http://localhost:8080/api/v1/auth'
 };
 ```
 
@@ -169,10 +169,18 @@ Placeholder implementations ready for expansion:
 
 ## 🤝 Backend Integration
 
-Expects Go backend running on port 8080 with:
-- JWT authentication at `/auth/login` and `/auth/register`
-- REST API at `/api/v1/{resource}`
-- Standard response format: `{ status, data, message }`
+Targets the API gateway of [vet-go-microservices](https://github.com/wiamartino/vet-go-microservices) (port 8080):
+
+- Auth at `/api/v1/auth` (`register`, `login`, `refresh`). Registering logs the user straight in.
+  There is no refresh token: the JWT is renewed with `/auth/refresh` shortly before it
+  expires, so an expired session means logging in again.
+- REST API at `/api/v1/{resource}`, responses as `{ status, data, message }`.
+- Dates are sent as RFC3339 (`src/app/core/utils/date.util.ts`), which Go's `time.Time` requires.
+- Set `CORS_ORIGINS` on the gateway to the frontend's origin.
+
+**Not migrated yet:** the gateway answers `501` for treatments, medications, vaccinations
+and surgeries. Those pages show a "not available yet" notice and the dashboard shows `N/A`
+for their counts; they will work unchanged once the gateway serves them.
 
 ## 📄 License
 

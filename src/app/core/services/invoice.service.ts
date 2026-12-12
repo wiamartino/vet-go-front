@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, tap, BehaviorSubject } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Invoice, ApiResponse } from '../../models';
+import { Invoice, InvoiceUpdate, ApiResponse } from '../../models';
 import { BaseStoreService } from './base-store.service';
 import { LoadingService } from './loading.service';
 
@@ -36,7 +36,8 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
       this.invalidateCache(cacheKey);
     }
 
-    const request = this.http.get<ApiResponse<Invoice[]>>(this.apiUrl)
+    // The list endpoint pages with limit/offset (default limit 10); limit=0 returns all
+    const request = this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}?limit=0`)
       .pipe(
         map(response => response.data || []),
         tap(invoices => {
@@ -73,44 +74,34 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
   }
 
   /**
-   * Get invoices by appointment ID
-   * GET /api/v1/invoices?appointment_id={id}
+   * Get invoices of a client
+   * GET /api/v1/clients/{id}/invoices
    */
-  getInvoicesByAppointmentId(appointmentId: number, forceRefresh = false): Observable<Invoice[]> {
-    const cacheKey = `invoices_appointment_${appointmentId}`;
+  getInvoicesByClientId(clientId: number, forceRefresh = false): Observable<Invoice[]> {
+    const cacheKey = `invoices_client_${clientId}`;
 
     if (forceRefresh) {
       this.invalidateCache(cacheKey);
     }
 
-    const request = this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}?appointment_id=${appointmentId}`)
+    const request = this.http.get<ApiResponse<Invoice[]>>(`${environment.apiUrl}/clients/${clientId}/invoices`)
       .pipe(map(response => response.data || []));
 
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
-      this.loadingService.track(`invoices_appointment_${appointmentId}`)
+      this.loadingService.track(`invoices_client_${clientId}`)
     );
   }
 
   /**
-   * Get invoices by date range
-   * GET /api/v1/invoices?start_date={start}&end_date={end}
+   * Get invoices issued within a date range (inclusive, "YYYY-MM-DD").
+   * The billing service has no date filter, so this filters the full list.
    */
   getInvoicesByDateRange(startDate: string, endDate: string, forceRefresh = false): Observable<Invoice[]> {
-    const cacheKey = `invoices_range_${startDate}_${endDate}`;
-
-    if (forceRefresh) {
-      this.invalidateCache(cacheKey);
-    }
-
-    const params = `?start_date=${startDate}&end_date=${endDate}`;
-    const request = this.http.get<ApiResponse<Invoice[]>>(`${this.apiUrl}${params}`)
-      .pipe(map(response => response.data || []));
-
-    return this.fetchWithCacheAndLoading(cacheKey, request, {
-      ttl: 2 * 60 * 1000,
-      enabled: true
-    }).pipe(
-      this.loadingService.track('invoices_range')
+    return this.getAllInvoices(forceRefresh).pipe(
+      map(invoices => invoices.filter(invoice => {
+        const issued = (invoice.issue_date || '').substring(0, 10);
+        return issued >= startDate && issued <= endDate;
+      }))
     );
   }
 
@@ -135,10 +126,11 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
   }
 
   /**
-   * Update an existing invoice
+   * Update an existing invoice. Only due date, notes, appointment and items
+   * can change, and not once the invoice is paid or cancelled.
    * PUT /api/v1/invoices/{id}
    */
-  updateInvoice(id: number, invoice: Invoice): Observable<Invoice> {
+  updateInvoice(id: number, invoice: InvoiceUpdate): Observable<Invoice> {
     return this.http.put<ApiResponse<Invoice>>(`${this.apiUrl}/${id}`, invoice)
       .pipe(
         this.loadingService.track(`invoice_update_${id}`),
@@ -149,7 +141,7 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
           
           // Update local state
           const currentInvoices = this.invoicesSubject.value;
-          const index = currentInvoices.findIndex(i => i.invoice_id === id);
+          const index = currentInvoices.findIndex(i => i.id === id);
           if (index !== -1) {
             currentInvoices[index] = updatedInvoice;
             this.invoicesSubject.next([...currentInvoices]);
@@ -172,7 +164,23 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
           
           // Update local state
           const currentInvoices = this.invoicesSubject.value;
-          this.invoicesSubject.next(currentInvoices.filter(i => i.invoice_id !== id));
+          this.invoicesSubject.next(currentInvoices.filter(i => i.id !== id));
+        })
+      );
+  }
+
+  /**
+   * Cancel an invoice (not possible once paid)
+   * PATCH /api/v1/invoices/{id}/cancel
+   */
+  cancelInvoice(id: number): Observable<void> {
+    return this.http.patch<void>(`${this.apiUrl}/${id}/cancel`, {})
+      .pipe(
+        this.loadingService.track(`invoice_cancel_${id}`),
+        tap(() => {
+          this.invalidateAllCache();
+          const currentInvoices = this.invoicesSubject.value;
+          this.invoicesSubject.next(currentInvoices.map(i => i.id === id ? { ...i, status: 'cancelled' } : i));
         })
       );
   }
@@ -189,6 +197,6 @@ export class InvoiceService extends BaseStoreService<Invoice[]> {
    */
   getTotalAmount(): number {
     return this.getCurrentInvoices()
-      .reduce((sum, invoice) => sum + invoice.total, 0);
+      .reduce((sum, invoice) => sum + (invoice.total_amount || 0), 0);
   }
 }

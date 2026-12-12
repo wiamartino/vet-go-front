@@ -32,14 +32,14 @@
             <tbody class="divide-y divide-gray-200 bg-white">
               <tr *ngFor="let vet of veterinarians" class="hover:bg-gray-50">
                 <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">
-                  {{ vet.first_name }} {{ vet.last_name }}
+                  {{ vet.name }}
                 </td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ vet.specialty }}</td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ vet.phone }}</td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ vet.email }}</td>
                 <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                  <a [routerLink]="['/veterinarians', vet.veterinarian_id]" class="text-indigo-600 hover:text-indigo-900 mr-4">View</a>
-                  <a [routerLink]="['/veterinarians', vet.veterinarian_id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                  <a [routerLink]="['/veterinarians', vet.id]" class="text-indigo-600 hover:text-indigo-900 mr-4">View</a>
+                  <a [routerLink]="['/veterinarians', vet.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
                 </td>
               </tr>
               <tr *ngIf="veterinarians.length === 0">

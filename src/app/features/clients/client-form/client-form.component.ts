@@ -28,11 +28,12 @@ export class ClientFormComponent implements OnInit {
     private notificationService: NotificationService
   ) {
     this.clientForm = this.fb.group({
-      first_name: ['', [Validators.required]],
-      last_name: ['', [Validators.required]],
+      // Same limits as client-service's domain.Client validation
+      first_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+      last_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: ['', [Validators.required]],
-      address: ['', [Validators.required]]
+      phone: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(20)]],
+      address: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(255)]]
     });
   }
 

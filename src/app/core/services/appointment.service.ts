@@ -81,8 +81,9 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
       this.invalidateCache(cacheKey);
     }
 
-    const params = `?start_date=${startDate}&end_date=${endDate}`;
-    const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}${params}`)
+    // RFC3339 timestamps, e.g. new Date().toISOString()
+    const params = `?start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}`;
+    const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}/range${params}`)
       .pipe(map(response => response.data || []));
 
     return this.fetchWithCacheAndLoading(cacheKey, request, {
@@ -103,7 +104,7 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
       this.invalidateCache(cacheKey);
     }
 
-    const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}?veterinarian_id=${veterinarianId}`)
+    const request = this.http.get<ApiResponse<Appointment[]>>(`${environment.apiUrl}/veterinarians/${veterinarianId}/appointments`)
       .pipe(map(response => response.data || []));
 
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
@@ -121,7 +122,7 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
       this.invalidateCache(cacheKey);
     }
 
-    const request = this.http.get<ApiResponse<Appointment[]>>(`${this.apiUrl}?pet_id=${petId}`)
+    const request = this.http.get<ApiResponse<Appointment[]>>(`${environment.apiUrl}/pets/${petId}/appointments`)
       .pipe(map(response => response.data || []));
 
     return this.fetchWithCacheAndLoading(cacheKey, request).pipe(
@@ -162,7 +163,7 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
           
           // Update local state
           const currentAppointments = this.appointmentsSubject.value;
-          const index = currentAppointments.findIndex(a => a.appointment_id === id);
+          const index = currentAppointments.findIndex(a => a.id === id);
           if (index !== -1) {
             currentAppointments[index] = updatedAppointment;
             this.appointmentsSubject.next([...currentAppointments]);
@@ -184,7 +185,7 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
           
           // Update local state
           const currentAppointments = this.appointmentsSubject.value;
-          this.appointmentsSubject.next(currentAppointments.filter(a => a.appointment_id !== id));
+          this.appointmentsSubject.next(currentAppointments.filter(a => a.id !== id));
         })
       );
   }
@@ -206,7 +207,7 @@ export class AppointmentService extends BaseStoreService<Appointment[]> {
     tomorrow.setDate(tomorrow.getDate() + 1);
 
     return this.getCurrentAppointments().filter(appointment => {
-      const appointmentDate = new Date(appointment.date);
+      const appointmentDate = new Date(appointment.appointment_date);
       if (Number.isNaN(appointmentDate.getTime())) return false;
       return appointmentDate >= today && appointmentDate < tomorrow;
     });

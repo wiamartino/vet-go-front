@@ -40,7 +40,7 @@ import { Surgery, SurgeryStatus, Pet, Veterinarian } from '../../../models';
                   <label for="veterinarian_id" class="block text-sm font-medium text-gray-700">Veterinarian *</label>
                   <select id="veterinarian_id" formControlName="veterinarian_id" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
                     <option value="">Select veterinarian</option>
-                    <option *ngFor="let vet of veterinarians" [value]="vet.veterinarian_id">Dr. {{ vet.first_name }} {{ vet.last_name }} - {{ vet.specialty }}</option>
+                    <option *ngFor="let vet of veterinarians" [value]="vet.id">Dr. {{ vet.name }} - {{ vet.specialty }}</option>
                   </select>
                   <div *ngIf="veterinarianId?.invalid && veterinarianId?.touched" class="mt-1 text-sm text-red-600">Veterinarian is required</div>
                 </div>

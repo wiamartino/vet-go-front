@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { NotAvailableComponent } from '../../../shared/components/not-available/not-available.component';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TreatmentService } from '../../../core/services/treatment.service';
@@ -8,7 +9,7 @@ import { Treatment } from '../../../models';
 @Component({
   selector: 'app-treatment-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [NotAvailableComponent, CommonModule, RouterModule, FormsModule],
   template: `
     <div class="px-4 sm:px-6 lg:px-8 py-8">
       <!-- Header -->
@@ -48,6 +49,7 @@ import { Treatment } from '../../../models';
       <div *ngIf="isLoading" class="flex justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
       </div>
+      <app-not-available *ngIf="notAvailable" resource="Treatments" />
 
       <!-- Error Message -->
       <div *ngIf="errorMessage" class="mt-6 rounded-md bg-red-50 p-4">
@@ -64,7 +66,7 @@ import { Treatment } from '../../../models';
       </div>
 
       <!-- Table -->
-      <div *ngIf="!isLoading" class="mt-8 flex flex-col">
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 flex flex-col">
         <div class="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div class="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
             <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
@@ -154,6 +156,8 @@ export class TreatmentListComponent implements OnInit {
   treatments: Treatment[] = [];
   filteredTreatments: Treatment[] = [];
   isLoading = true;
+  /** The gateway answered 501: not migrated to a microservice yet. */
+  notAvailable = false;
   errorMessage = '';
   searchQuery = '';
   treatmentToDelete: Treatment | null = null;
@@ -176,7 +180,8 @@ export class TreatmentListComponent implements OnInit {
         this.isLoading = false;
       },
       error: (error) => {
-        this.errorMessage = error?.error?.message || 'Failed to load treatments';
+        this.notAvailable = error?.status === 501;
+        this.errorMessage = this.notAvailable ? '' : error?.error?.message || 'Failed to load treatments';
         this.isLoading = false;
       }
     });

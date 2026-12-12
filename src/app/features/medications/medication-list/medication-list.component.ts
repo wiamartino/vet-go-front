@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { NotAvailableComponent } from '../../../shared/components/not-available/not-available.component';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MedicationService } from '../../../core/services/medication.service';
@@ -8,7 +9,7 @@ import { Medication } from '../../../models';
 @Component({
   selector: 'app-medication-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [NotAvailableComponent, CommonModule, RouterModule, FormsModule],
   template: `
     <div class="px-4 sm:px-6 lg:px-8 py-8">
       <div class="sm:flex sm:items-center">
@@ -30,8 +31,9 @@ import { Medication } from '../../../models';
       <div *ngIf="isLoading" class="flex justify-center items-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
       </div>
+      <app-not-available *ngIf="notAvailable" resource="Medications" />
 
-      <div *ngIf="!isLoading" class="mt-8 flex flex-col">
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 flex flex-col">
         <div class="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div class="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
             <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
@@ -71,6 +73,8 @@ export class MedicationListComponent implements OnInit {
   filteredMedications: Medication[] = [];
   searchTerm = '';
   isLoading = true;
+  /** The gateway answered 501: not migrated to a microservice yet. */
+  notAvailable = false;
 
   constructor(private medicationService: MedicationService) {}
 
@@ -87,6 +91,7 @@ export class MedicationListComponent implements OnInit {
         this.isLoading = false;
       },
       error: (error) => {
+        this.notAvailable = error?.status === 501;
         console.error('Error loading medications:', error);
         this.isLoading = false;
       }

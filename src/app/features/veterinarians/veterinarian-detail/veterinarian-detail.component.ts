@@ -23,7 +23,7 @@ import { Veterinarian } from '../../../models';
         <div class="md:flex md:items-center md:justify-between mb-6">
           <div class="flex-1 min-w-0">
             <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
-              Dr. {{ veterinarian.first_name }} {{ veterinarian.last_name }}
+              Dr. {{ veterinarian.name }}
             </h2>
             <div class="mt-1 flex flex-col sm:flex-row sm:flex-wrap sm:mt-0 sm:space-x-6">
               <div class="mt-2 flex items-center text-sm text-gray-500">
@@ -35,7 +35,7 @@ import { Veterinarian } from '../../../models';
             </div>
           </div>
           <div class="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <a [routerLink]="['/veterinarians', veterinarian.veterinarian_id, 'edit']" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <a [routerLink]="['/veterinarians', veterinarian.id, 'edit']" class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
               Edit
             </a>
             <button (click)="deleteVeterinarian()" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700">
@@ -67,8 +67,20 @@ import { Veterinarian } from '../../../models';
                 <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">{{ veterinarian.specialty }}</dd>
               </div>
               <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                <dt class="text-sm font-medium text-gray-500">License Number</dt>
+                <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">{{ veterinarian.license_number }}</dd>
+              </div>
+              <div class="bg-gray-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                <dt class="text-sm font-medium text-gray-500">Experience</dt>
+                <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">{{ veterinarian.years_experience ?? 0 }} years</dd>
+              </div>
+              <div class="bg-white px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                <dt class="text-sm font-medium text-gray-500">Status</dt>
+                <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">{{ veterinarian.is_active ? 'Active' : 'Inactive' }}</dd>
+              </div>
+              <div class="bg-gray-50 px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                 <dt class="text-sm font-medium text-gray-500">Veterinarian ID</dt>
-                <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">#{{ veterinarian.veterinarian_id }}</dd>
+                <dd class="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">#{{ veterinarian.id }}</dd>
               </div>
             </dl>
           </div>
@@ -123,7 +135,7 @@ export class VeterinarianDetailComponent implements OnInit {
       return;
     }
 
-    this.veterinarianService.deleteVeterinarian(this.veterinarian.veterinarian_id!).subscribe({
+    this.veterinarianService.deleteVeterinarian(this.veterinarian.id!).subscribe({
       next: () => {
         this.router.navigate(['/veterinarians']);
       },

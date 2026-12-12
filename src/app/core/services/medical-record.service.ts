@@ -127,7 +127,7 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
           
           // Update local state
           const currentRecords = this.medicalRecordsSubject.value;
-          const index = currentRecords.findIndex(r => r.medical_record_id === id);
+          const index = currentRecords.findIndex(r => r.id === id);
           if (index !== -1) {
             currentRecords[index] = updatedRecord;
             this.medicalRecordsSubject.next([...currentRecords]);
@@ -150,7 +150,7 @@ export class MedicalRecordService extends BaseStoreService<MedicalRecord[]> {
           
           // Update local state
           const currentRecords = this.medicalRecordsSubject.value;
-          this.medicalRecordsSubject.next(currentRecords.filter(r => r.medical_record_id !== id));
+          this.medicalRecordsSubject.next(currentRecords.filter(r => r.id !== id));
         })
       );
   }

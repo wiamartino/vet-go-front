@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { formatApiDate } from '../../../core/utils/date.util';
 import { AllergyService } from '../../../core/services/allergy.service';
 import { PetService } from '../../../core/services/pet.service';
 import { Allergy, AllergySeverity, Pet } from '../../../models';
@@ -32,6 +33,7 @@ import { forkJoin } from 'rxjs';
           <option value="mild">Mild</option>
           <option value="moderate">Moderate</option>
           <option value="severe">Severe</option>
+          <option value="fatal">Fatal</option>
         </select>
       </div>
 
@@ -57,7 +59,10 @@ import { forkJoin } from 'rxjs';
                 <tbody class="divide-y divide-gray-200 bg-white">
                   <tr *ngFor="let allergy of filteredAllergies" class="hover:bg-gray-50">
                     <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">{{ getPetName(allergy.pet_id) }}</td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ allergy.allergen }}</td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                      {{ allergy.allergen }}
+                      <span class="block text-xs text-gray-400">{{ allergy.allergy_type | titlecase }}<ng-container *ngIf="!allergy.is_active"> · inactive</ng-container></span>
+                    </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm">
                       <span [class]="getSeverityBadgeClass(allergy.severity)">
                         {{ allergy.severity | titlecase }}
@@ -154,20 +159,15 @@ export class AllergyListComponent implements OnInit {
       case 'moderate':
         return `${baseClasses} bg-yellow-100 text-yellow-800`;
       case 'severe':
+      case 'fatal':
         return `${baseClasses} bg-red-100 text-red-800`;
       default:
         return `${baseClasses} bg-gray-100 text-gray-800`;
     }
   }
 
-  formatDate(date: string | Date): string {
-    const d = new Date(date);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  formatDate(date: string | undefined): string {
+    return formatApiDate(date);
   }
 
   deleteAllergy(id: number): void {

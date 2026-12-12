@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { NotAvailableComponent } from '../../../shared/components/not-available/not-available.component';
 import { RouterModule } from '@angular/router';
 import { VaccinationService } from '../../../core/services/vaccination.service';
 import { PetService } from '../../../core/services/pet.service';
@@ -9,7 +10,7 @@ import { Vaccination } from '../../../models';
 @Component({
   selector: 'app-vaccination-list',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [NotAvailableComponent, CommonModule, RouterModule],
   template: `
     <div class="px-4 sm:px-6 lg:px-8 py-8">
       <div class="sm:flex sm:items-center">
@@ -26,7 +27,8 @@ import { Vaccination } from '../../../models';
       <div *ngIf="isLoading" class="flex justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
       </div>
-      <div *ngIf="!isLoading" class="mt-8 space-y-4">
+      <app-not-available *ngIf="notAvailable" resource="Vaccinations" />
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 space-y-4">
         <div *ngIf="overdueCount > 0" class="bg-red-50 border-l-4 border-red-400 p-4">
           <p class="text-sm text-red-700"><strong>{{ overdueCount }}</strong> overdue vaccinations require attention</p>
         </div>
@@ -37,7 +39,7 @@ import { Vaccination } from '../../../models';
           <p class="text-gray-600">{{ vaccinations.length }} vaccinations recorded</p>
         </div>
       </div>
-      <div *ngIf="!isLoading" class="mt-8 flex flex-col">
+      <div *ngIf="!isLoading && !notAvailable" class="mt-8 flex flex-col">
         <div class="-my-2 -mx-4 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div class="inline-block min-w-full py-2 align-middle md:px-6 lg:px-8">
             <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
@@ -79,6 +81,8 @@ export class VaccinationListComponent implements OnInit {
   overdueCount = 0;
   petMap = new Map<number, string>();
   isLoading = true;
+  /** The gateway answered 501: not migrated to a microservice yet. */
+  notAvailable = false;
 
   constructor(
     private vaccinationService: VaccinationService,
@@ -96,7 +100,10 @@ export class VaccinationListComponent implements OnInit {
         this.calculateDueCounts();
         this.isLoading = false;
       },
-      error: () => this.isLoading = false
+      error: (error) => {
+        this.notAvailable = error?.status === 501;
+        this.isLoading = false;
+      }
     });
   }
 

@@ -79,7 +79,7 @@
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">Vaccinations Due</dt>
                 <dd class="flex items-baseline">
-                  <div class="text-2xl font-semibold text-gray-900">{{ stats.vaccinationsDue }}</div>
+                  <div class="text-2xl font-semibold text-gray-900">{{ stats.vaccinationsDue ?? 'N/A' }}</div>
                 </dd>
               </dl>
             </div>
@@ -105,7 +105,7 @@
               <dl>
                 <dt class="text-sm font-medium text-gray-500 truncate">Scheduled Surgeries</dt>
                 <dd class="flex items-baseline">
-                  <div class="text-2xl font-semibold text-gray-900">{{ stats.scheduledSurgeries }}</div>
+                  <div class="text-2xl font-semibold text-gray-900">{{ stats.scheduledSurgeries ?? 'N/A' }}</div>
                 </dd>
               </dl>
             </div>

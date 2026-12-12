@@ -27,15 +27,15 @@ import { Veterinarian } from '../../../models';
 
                 <div class="grid grid-cols-6 gap-6">
                   <div class="col-span-6 sm:col-span-3">
-                    <label for="first_name" class="block text-sm font-medium text-gray-700">First Name *</label>
-                    <input type="text" id="first_name" formControlName="first_name" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                    <div *ngIf="firstName?.invalid && firstName?.touched" class="mt-1 text-sm text-red-600">First name is required</div>
+                    <label for="name" class="block text-sm font-medium text-gray-700">Full Name *</label>
+                    <input type="text" id="name" formControlName="name" placeholder="e.g., Ann Smith" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
+                    <div *ngIf="name?.invalid && name?.touched" class="mt-1 text-sm text-red-600">Name is required (2 to 100 characters)</div>
                   </div>
 
                   <div class="col-span-6 sm:col-span-3">
-                    <label for="last_name" class="block text-sm font-medium text-gray-700">Last Name *</label>
-                    <input type="text" id="last_name" formControlName="last_name" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                    <div *ngIf="lastName?.invalid && lastName?.touched" class="mt-1 text-sm text-red-600">Last name is required</div>
+                    <label for="license_number" class="block text-sm font-medium text-gray-700">License Number *</label>
+                    <input type="text" id="license_number" formControlName="license_number" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
+                    <div *ngIf="licenseNumber?.invalid && licenseNumber?.touched" class="mt-1 text-sm text-red-600">License number is required (3 to 50 characters)</div>
                   </div>
 
                   <div class="col-span-6">
@@ -58,7 +58,7 @@ import { Veterinarian } from '../../../models';
                   <div class="col-span-6 sm:col-span-3">
                     <label for="phone" class="block text-sm font-medium text-gray-700">Phone *</label>
                     <input type="tel" id="phone" formControlName="phone" placeholder="(555) 123-4567" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
-                    <div *ngIf="phone?.invalid && phone?.touched" class="mt-1 text-sm text-red-600">Phone is required</div>
+                    <div *ngIf="phone?.invalid && phone?.touched" class="mt-1 text-sm text-red-600">Phone is required (7 to 20 characters)</div>
                   </div>
 
                   <div class="col-span-6 sm:col-span-3">
@@ -68,6 +68,16 @@ import { Veterinarian } from '../../../models';
                       <span *ngIf="email?.errors?.['required']">Email is required</span>
                       <span *ngIf="email?.errors?.['email']">Invalid email format</span>
                     </div>
+                  </div>
+
+                  <div class="col-span-6 sm:col-span-3">
+                    <label for="years_experience" class="block text-sm font-medium text-gray-700">Years of Experience</label>
+                    <input type="number" id="years_experience" formControlName="years_experience" min="0" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
+                  </div>
+
+                  <div class="col-span-6 sm:col-span-3 flex items-center pt-6">
+                    <input type="checkbox" id="is_active" formControlName="is_active" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                    <label for="is_active" class="ml-2 block text-sm text-gray-700">Active</label>
                   </div>
                 </div>
               </div>
@@ -99,11 +109,14 @@ export class VeterinarianFormComponent implements OnInit {
     private veterinarianService: VeterinarianService
   ) {
     this.veterinarianForm = this.fb.group({
-      first_name: ['', Validators.required],
-      last_name: ['', Validators.required],
-      specialty: ['', Validators.required],
-      phone: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]]
+      // Same limits as appointment-service's domain.Veterinarian validation
+      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+      license_number: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(50)]],
+      specialty: ['', [Validators.required, Validators.maxLength(100)]],
+      phone: ['', [Validators.required, Validators.minLength(7), Validators.maxLength(20)]],
+      email: ['', [Validators.required, Validators.email]],
+      years_experience: [null as number | null, Validators.min(0)],
+      is_active: [true]
     });
   }
 
@@ -133,7 +146,12 @@ export class VeterinarianFormComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
 
-    const veterinarianData: Veterinarian = this.veterinarianForm.value;
+    const value = this.veterinarianForm.value;
+    const veterinarianData: Veterinarian = {
+      ...value,
+      years_experience: value.years_experience === null || value.years_experience === '' ? undefined : Number(value.years_experience),
+      is_active: !!value.is_active
+    };
 
     const operation = this.isEditMode
       ? this.veterinarianService.updateVeterinarian(this.veterinarianId!, veterinarianData)
@@ -141,18 +159,18 @@ export class VeterinarianFormComponent implements OnInit {
 
     operation.subscribe({
       next: (veterinarian) => {
-        this.router.navigate(['/veterinarians', veterinarian.veterinarian_id]);
+        this.router.navigate(['/veterinarians', veterinarian.id]);
       },
       error: (error) => {
-        this.errorMessage = this.isEditMode ? 'Failed to update veterinarian' : 'Failed to create veterinarian';
+        this.errorMessage = error?.error?.message || (this.isEditMode ? 'Failed to update veterinarian' : 'Failed to create veterinarian');
         this.isLoading = false;
         console.error('Error saving veterinarian:', error);
       }
     });
   }
 
-  get firstName() { return this.veterinarianForm.get('first_name'); }
-  get lastName() { return this.veterinarianForm.get('last_name'); }
+  get name() { return this.veterinarianForm.get('name'); }
+  get licenseNumber() { return this.veterinarianForm.get('license_number'); }
   get specialty() { return this.veterinarianForm.get('specialty'); }
   get phone() { return this.veterinarianForm.get('phone'); }
   get email() { return this.veterinarianForm.get('email'); }

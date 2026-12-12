@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { apiDateToInput, dateInputToApi } from '../../../core/utils/date.util';
 import { AllergyService } from '../../../core/services/allergy.service';
 import { PetService } from '../../../core/services/pet.service';
 import { Allergy, AllergySeverity, Pet } from '../../../models';
@@ -42,6 +43,19 @@ import { Allergy, AllergySeverity, Pet } from '../../../models';
                 </div>
 
                 <div>
+                  <label for="allergy_type" class="block text-sm font-medium text-gray-700">Type *</label>
+                  <select id="allergy_type" formControlName="allergy_type" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                    <option value="">Select type</option>
+                    <option value="food">Food</option>
+                    <option value="medication">Medication</option>
+                    <option value="environment">Environment</option>
+                    <option value="insect">Insect</option>
+                    <option value="other">Other</option>
+                  </select>
+                  <div *ngIf="allergyType?.invalid && allergyType?.touched" class="mt-1 text-sm text-red-600">Type is required</div>
+                </div>
+
+                <div>
                   <label for="reaction" class="block text-sm font-medium text-gray-700">Reaction *</label>
                   <textarea id="reaction" formControlName="reaction" rows="3" placeholder="Describe the allergic reaction..." class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border"></textarea>
                   <div *ngIf="reaction?.invalid && reaction?.touched" class="mt-1 text-sm text-red-600">Reaction description is required</div>
@@ -54,6 +68,7 @@ import { Allergy, AllergySeverity, Pet } from '../../../models';
                     <option value="mild">Mild</option>
                     <option value="moderate">Moderate</option>
                     <option value="severe">Severe</option>
+                    <option value="fatal">Fatal</option>
                   </select>
                   <div *ngIf="severity?.invalid && severity?.touched" class="mt-1 text-sm text-red-600">Severity is required</div>
                 </div>
@@ -62,6 +77,16 @@ import { Allergy, AllergySeverity, Pet } from '../../../models';
                   <label for="diagnosed_date" class="block text-sm font-medium text-gray-700">Diagnosed Date *</label>
                   <input type="date" id="diagnosed_date" formControlName="diagnosed_date" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border" />
                   <div *ngIf="diagnosedDate?.invalid && diagnosedDate?.touched" class="mt-1 text-sm text-red-600">Diagnosed date is required</div>
+                </div>
+
+                <div>
+                  <label for="notes" class="block text-sm font-medium text-gray-700">Notes</label>
+                  <textarea id="notes" formControlName="notes" rows="2" class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md px-3 py-2 border"></textarea>
+                </div>
+
+                <div class="flex items-center">
+                  <input type="checkbox" id="is_active" formControlName="is_active" class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                  <label for="is_active" class="ml-2 block text-sm text-gray-700">Active allergy</label>
                 </div>
               </div>
 
@@ -83,6 +108,7 @@ export class AllergyFormComponent implements OnInit {
   pets: Pet[] = [];
   isEditMode = false;
   allergyId?: number;
+  private loadedAllergy?: Allergy;
   isLoading = false;
   errorMessage = '';
 
@@ -96,9 +122,12 @@ export class AllergyFormComponent implements OnInit {
     this.allergyForm = this.fb.group({
       pet_id: ['', Validators.required],
       allergen: ['', Validators.required],
+      allergy_type: ['', Validators.required],
       reaction: ['', Validators.required],
       severity: ['', Validators.required],
-      diagnosed_date: ['', Validators.required]
+      diagnosed_date: ['', Validators.required],
+      notes: [''],
+      is_active: [true]
     });
   }
 
@@ -123,23 +152,16 @@ export class AllergyFormComponent implements OnInit {
   }
 
   loadAllergy(id: number): void {
-    this.allergyService.getAllergyById(id).subscribe(allergy => {
-      // Format the date for the input field
-      const formattedAllergy = {
-        ...allergy,
-        diagnosed_date: this.formatDateForInput(allergy.diagnosed_date)
-      };
-      this.allergyForm.patchValue(formattedAllergy);
+    this.allergyService.getAllergyById(id).subscribe({
+      next: allergy => {
+        this.loadedAllergy = allergy;
+        this.allergyForm.patchValue({
+          ...allergy,
+          diagnosed_date: apiDateToInput(allergy.diagnosed_date)
+        });
+      },
+      error: () => this.errorMessage = 'Allergy not found'
     });
-  }
-
-  formatDateForInput(date: string | Date): string {
-    const d = new Date(date);
-    if (Number.isNaN(d.getTime())) return '';
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   onSubmit(): void {
@@ -147,10 +169,14 @@ export class AllergyFormComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
 
+    // PUT replaces the whole record, so keep fields this form does not edit
     const allergyData: Allergy = {
+      ...(this.loadedAllergy ?? {}),
       ...this.allergyForm.value,
       pet_id: Number(this.allergyForm.value.pet_id),
-      severity: this.allergyForm.value.severity as AllergySeverity
+      severity: this.allergyForm.value.severity as AllergySeverity,
+      diagnosed_date: dateInputToApi(this.allergyForm.value.diagnosed_date),
+      is_active: !!this.allergyForm.value.is_active
     };
 
     const operation = this.isEditMode
@@ -168,6 +194,7 @@ export class AllergyFormComponent implements OnInit {
 
   get petId() { return this.allergyForm.get('pet_id'); }
   get allergen() { return this.allergyForm.get('allergen'); }
+  get allergyType() { return this.allergyForm.get('allergy_type'); }
   get reaction() { return this.allergyForm.get('reaction'); }
   get severity() { return this.allergyForm.get('severity'); }
   get diagnosedDate() { return this.allergyForm.get('diagnosed_date'); }

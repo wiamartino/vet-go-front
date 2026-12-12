@@ -23,12 +23,12 @@ export class SurgeryService {
   }
 
   getSurgeriesByPetId(petId: number): Observable<Surgery[]> {
-    return this.http.get<ApiResponse<Surgery[]>>(`${this.apiUrl}?pet_id=${petId}`)
+    return this.http.get<ApiResponse<Surgery[]>>(`${environment.apiUrl}/pets/${petId}/surgeries`)
       .pipe(map(response => response.data || []));
   }
 
   getSurgeriesByStatus(status: SurgeryStatus): Observable<Surgery[]> {
-    return this.http.get<ApiResponse<Surgery[]>>(`${this.apiUrl}?status=${status}`)
+    return this.http.get<ApiResponse<Surgery[]>>(`${this.apiUrl}/status?status=${status}`)
       .pipe(map(response => response.data || []));
   }
 
@@ -42,22 +42,27 @@ export class SurgeryService {
       .pipe(map(response => response.data!));
   }
 
-  updateSurgeryStatus(id: number, status: SurgeryStatus): Observable<Surgery> {
-    return this.http.patch<ApiResponse<Surgery>>(`${this.apiUrl}/${id}/status`, { status })
+  /** scheduled -> in_progress */
+  startSurgery(id: number): Observable<Surgery> {
+    return this.http.patch<ApiResponse<Surgery>>(`${this.apiUrl}/${id}/start`, {})
+      .pipe(map(response => response.data!));
+  }
+
+  /** scheduled or in_progress -> completed. Empty notes leave the stored ones. */
+  completeSurgery(id: number, postOpCare = '', complications = ''): Observable<Surgery> {
+    return this.http.patch<ApiResponse<Surgery>>(`${this.apiUrl}/${id}/complete`, {
+      post_op_care: postOpCare,
+      complications
+    }).pipe(map(response => response.data!));
+  }
+
+  /** scheduled or in_progress -> cancelled */
+  cancelSurgery(id: number): Observable<Surgery> {
+    return this.http.patch<ApiResponse<Surgery>>(`${this.apiUrl}/${id}/cancel`, {})
       .pipe(map(response => response.data!));
   }
 
   deleteSurgery(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
-  }
-
-  canTransitionStatus(currentStatus: SurgeryStatus, newStatus: SurgeryStatus): boolean {
-    const validTransitions: Record<SurgeryStatus, SurgeryStatus[]> = {
-      'scheduled': ['in_progress', 'completed'],
-      'in_progress': ['completed'],
-      'completed': []
-    };
-
-    return validTransitions[currentStatus]?.includes(newStatus) || false;
   }
 }

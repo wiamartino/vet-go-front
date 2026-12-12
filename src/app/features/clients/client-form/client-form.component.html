@@ -33,6 +33,7 @@
               />
               <div *ngIf="firstName?.invalid && firstName?.touched" class="mt-1 text-sm text-red-600">
                 <span *ngIf="firstName?.errors?.['required']">First name is required</span>
+                <span *ngIf="firstName?.errors?.['minlength'] || firstName?.errors?.['maxlength']">First name must be 2 to 100 characters</span>
               </div>
             </div>
 
@@ -49,6 +50,7 @@
               />
               <div *ngIf="lastName?.invalid && lastName?.touched" class="mt-1 text-sm text-red-600">
                 <span *ngIf="lastName?.errors?.['required']">Last name is required</span>
+                <span *ngIf="lastName?.errors?.['minlength'] || lastName?.errors?.['maxlength']">Last name must be 2 to 100 characters</span>
               </div>
             </div>
 
@@ -82,6 +84,7 @@
               />
               <div *ngIf="phone?.invalid && phone?.touched" class="mt-1 text-sm text-red-600">
                 <span *ngIf="phone?.errors?.['required']">Phone is required</span>
+                <span *ngIf="phone?.errors?.['minlength'] || phone?.errors?.['maxlength']">Phone must be 10 to 20 characters</span>
               </div>
             </div>
 
@@ -98,6 +101,7 @@
               ></textarea>
               <div *ngIf="address?.invalid && address?.touched" class="mt-1 text-sm text-red-600">
                 <span *ngIf="address?.errors?.['required']">Address is required</span>
+                <span *ngIf="address?.errors?.['minlength'] || address?.errors?.['maxlength']">Address must be 5 to 255 characters</span>
               </div>
             </div>
           </div>

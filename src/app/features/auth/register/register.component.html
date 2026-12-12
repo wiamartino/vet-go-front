@@ -19,6 +19,7 @@
               placeholder="John" />
             <div *ngIf="name?.invalid && name?.touched" class="text-red-600 text-xs mt-1">
               <span *ngIf="name?.errors?.['required']">Name is required</span>
+              <span *ngIf="name?.errors?.['minlength']">Name must be at least 2 characters</span>
             </div>
           </div>
 
@@ -42,7 +43,7 @@
             placeholder="••••••••" />
           <div *ngIf="password?.invalid && password?.touched" class="text-red-600 text-xs mt-1">
             <span *ngIf="password?.errors?.['required']">Password is required</span>
-            <span *ngIf="password?.errors?.['minlength']">Password must be at least 6 characters</span>
+            <span *ngIf="password?.errors?.['minlength']">Password must be at least 8 characters</span>
           </div>
         </div>
 

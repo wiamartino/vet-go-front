@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { formatApiDate } from '../../../core/utils/date.util';
 import { MedicalRecordService } from '../../../core/services/medical-record.service';
 import { PetService } from '../../../core/services/pet.service';
 import { MedicalRecord } from '../../../models';
@@ -35,6 +36,7 @@ import { MedicalRecord } from '../../../models';
                   <tr>
                     <th class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Pet</th>
                     <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Visit Date</th>
+                    <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Chief Complaint</th>
                     <th class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Diagnosis</th>
                     <th class="relative py-3.5 pl-3 pr-4 sm:pr-6"><span class="sr-only">Actions</span></th>
                   </tr>
@@ -42,14 +44,15 @@ import { MedicalRecord } from '../../../models';
                 <tbody class="divide-y divide-gray-200 bg-white">
                   <tr *ngFor="let record of records" class="hover:bg-gray-50">
                     <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">{{ getPetName(record) }}</td>
-                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatDate(record.visit_date) }}</td>
-                    <td class="px-3 py-4 text-sm text-gray-500 max-w-md truncate">{{ record.diagnosis }}</td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{{ formatDate(record.date) }}</td>
+                    <td class="px-3 py-4 text-sm text-gray-500 max-w-xs truncate">{{ record.chief_complaint }}</td>
+                    <td class="px-3 py-4 text-sm text-gray-500 max-w-xs truncate">{{ record.diagnosis }}</td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a [routerLink]="['/medical-records', record.medical_record_id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
+                      <a [routerLink]="['/medical-records', record.id, 'edit']" class="text-indigo-600 hover:text-indigo-900">Edit</a>
                     </td>
                   </tr>
                   <tr *ngIf="records.length === 0">
-                    <td colspan="4" class="py-8 text-center text-sm text-gray-500">No medical records found</td>
+                    <td colspan="5" class="py-8 text-center text-sm text-gray-500">No medical records found</td>
                   </tr>
                 </tbody>
               </table>
@@ -85,16 +88,10 @@ export class MedicalRecordListComponent implements OnInit {
   }
 
   getPetName(record: MedicalRecord): string {
-    return record.pet?.name || this.petMap.get(record.pet_id) || 'Unknown';
+    return this.petMap.get(record.pet_id) || 'Unknown';
   }
 
-  formatDate(date: string | Date): string {
-    const d = new Date(date);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  formatDate(date: string | undefined): string {
+    return formatApiDate(date);
   }
 }

@@ -88,7 +88,7 @@ export class PetService extends BaseStoreService<Pet[]> {
       this.petsByClientCache.set(clientId, new BehaviorSubject<Pet[]>([]));
     }
 
-    const request = this.http.get<ApiResponse<Pet[]>>(`${this.apiUrl}?client_id=${clientId}`)
+    const request = this.http.get<ApiResponse<Pet[]>>(`${environment.apiUrl}/clients/${clientId}/pets`)
       .pipe(
         map(response => response.data || []),
         tap(pets => {

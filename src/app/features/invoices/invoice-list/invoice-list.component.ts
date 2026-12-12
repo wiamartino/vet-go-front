@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
+import { formatApiDate } from '../../../core/utils/date.util';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { ClientService } from '../../../core/services/client.service';
 import { Invoice, Client } from '../../../models';
@@ -55,8 +56,8 @@ import { Invoice, Client } from '../../../models';
               </div>
               <div class="ml-5 w-0 flex-1">
                 <dl>
-                  <dt class="text-sm font-medium text-gray-500 truncate">Total Amount</dt>
-                  <dd class="text-lg font-semibold text-green-600">{{ totalAmount | currency }}</dd>
+                  <dt class="text-sm font-medium text-gray-500 truncate">Total Billed / Outstanding</dt>
+                  <dd class="text-lg font-semibold text-green-600">{{ totalAmount | currency }} <span class="text-sm font-normal text-gray-500">/ {{ outstanding | currency }}</span></dd>
                 </dl>
               </div>
             </div>
@@ -115,8 +116,11 @@ import { Invoice, Client } from '../../../models';
                   <tr>
                     <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Invoice #</th>
                     <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Client</th>
-                    <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Date</th>
+                    <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Issued</th>
+                    <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Due</th>
                     <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Total</th>
+                    <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Balance</th>
+                    <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Status</th>
                     <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
                       <span class="sr-only">Actions</span>
                     </th>
@@ -124,7 +128,7 @@ import { Invoice, Client } from '../../../models';
                 </thead>
                 <tbody class="divide-y divide-gray-200 bg-white">
                   <tr *ngIf="filteredInvoices.length === 0">
-                    <td colspan="5" class="py-12 text-center text-sm text-gray-500">
+                    <td colspan="8" class="py-12 text-center text-sm text-gray-500">
                       <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
@@ -134,21 +138,31 @@ import { Invoice, Client } from '../../../models';
                   </tr>
                   <tr *ngFor="let invoice of filteredInvoices" class="hover:bg-gray-50">
                     <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">
-                      INV-{{ invoice.invoice_id ? invoice.invoice_id.toString().padStart(5, '0') : '00000' }}
+                      {{ invoiceNumber(invoice) }}
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
                       {{ getClientName(invoice.client_id) }}
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
-                      {{ formatDate(invoice.date) }}
+                      {{ formatDate(invoice.issue_date) }}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                      {{ formatDate(invoice.due_date) }}
                     </td>
                     <td class="whitespace-nowrap px-3 py-4 text-sm font-medium text-gray-900">
-                      {{ invoice.total | currency }}
+                      {{ (invoice.total_amount || 0) | currency }}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                      {{ (invoice.balance || 0) | currency }}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-4 text-sm">
+                      <span [class]="statusClass(invoice.status)">{{ (invoice.status || 'pending') | titlecase }}</span>
                     </td>
                     <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                      <a [routerLink]="['/invoices', invoice.invoice_id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
-                      <button (click)="deleteInvoice(invoice)" class="text-red-600 hover:text-red-900" [disabled]="deletingId === invoice.invoice_id">
-                        {{ deletingId === invoice.invoice_id ? 'Deleting...' : 'Delete' }}
+                      <a *ngIf="isEditable(invoice)" [routerLink]="['/invoices', invoice.id, 'edit']" class="text-indigo-600 hover:text-indigo-900 mr-4">Edit</a>
+                      <button *ngIf="isEditable(invoice)" (click)="cancelInvoice(invoice)" class="text-gray-600 hover:text-gray-900 mr-4">Cancel</button>
+                      <button *ngIf="isDeletable(invoice)" (click)="deleteInvoice(invoice)" class="text-red-600 hover:text-red-900" [disabled]="deletingId === invoice.id">
+                        {{ deletingId === invoice.id ? 'Deleting...' : 'Delete' }}
                       </button>
                     </td>
                   </tr>
@@ -179,7 +193,7 @@ import { Invoice, Client } from '../../../models';
             <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
               <h3 class="text-lg leading-6 font-medium text-gray-900">Delete Invoice</h3>
               <div class="mt-2">
-                <p class="text-sm text-gray-500">Are you sure you want to delete Invoice #INV-{{ invoiceToDelete.invoice_id ? invoiceToDelete.invoice_id.toString().padStart(5, '0') : '00000' }}? This action cannot be undone.</p>
+                <p class="text-sm text-gray-500">Are you sure you want to delete invoice {{ invoiceNumber(invoiceToDelete) }}? This action cannot be undone.</p>
               </div>
             </div>
           </div>
@@ -216,8 +230,52 @@ export class InvoiceListComponent implements OnInit {
     this.loadInvoices();
   }
 
+  /** Billed total, excluding cancelled invoices. */
   get totalAmount(): number {
-    return this.invoices.reduce((sum, i) => sum + i.total, 0);
+    return this.invoices
+      .filter(i => i.status !== 'cancelled')
+      .reduce((sum, i) => sum + (i.total_amount || 0), 0);
+  }
+
+  get outstanding(): number {
+    return this.invoices
+      .filter(i => i.status !== 'cancelled')
+      .reduce((sum, i) => sum + (i.balance || 0), 0);
+  }
+
+  invoiceNumber(invoice: Invoice): string {
+    return invoice.invoice_number || `#${invoice.id}`;
+  }
+
+  /** The backend refuses changes to paid or cancelled invoices. */
+  isEditable(invoice: Invoice): boolean {
+    return invoice.status !== 'paid' && invoice.status !== 'cancelled';
+  }
+
+  /** The backend refuses to delete paid invoices or ones with payments. */
+  isDeletable(invoice: Invoice): boolean {
+    return invoice.status !== 'paid' && !(invoice.payments?.length);
+  }
+
+  statusClass(status?: string): string {
+    const base = 'inline-flex rounded-full px-2 text-xs font-semibold leading-5';
+    switch (status) {
+      case 'paid': return `${base} bg-green-100 text-green-800`;
+      case 'partial': return `${base} bg-blue-100 text-blue-800`;
+      case 'overdue': return `${base} bg-red-100 text-red-800`;
+      case 'cancelled': return `${base} bg-gray-100 text-gray-800`;
+      default: return `${base} bg-yellow-100 text-yellow-800`;
+    }
+  }
+
+  cancelInvoice(invoice: Invoice): void {
+    if (!invoice.id || !confirm(`Cancel invoice ${this.invoiceNumber(invoice)}?`)) return;
+    this.invoiceService.cancelInvoice(invoice.id).subscribe({
+      next: () => {
+        invoice.status = 'cancelled';
+      },
+      error: (error) => this.errorMessage = error?.error?.message || 'Failed to cancel invoice'
+    });
   }
 
   loadInvoices(): void {
@@ -250,7 +308,8 @@ export class InvoiceListComponent implements OnInit {
       const query = this.searchQuery.toLowerCase();
       result = result.filter(invoice => {
         const clientName = this.getClientName(invoice.client_id).toLowerCase();
-        return invoice.invoice_id?.toString().includes(query) ||
+        return (invoice.invoice_number || '').toLowerCase().includes(query) ||
+          invoice.id?.toString().includes(query) ||
           clientName.includes(query);
       });
     }
@@ -258,11 +317,8 @@ export class InvoiceListComponent implements OnInit {
     this.filteredInvoices = result;
   }
 
-  formatDate(date: string): string {
-    if (!date) return '';
-    const d = new Date(date);
-    if (Number.isNaN(d.getTime())) return date;
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  formatDate(date: string | undefined): string {
+    return formatApiDate(date);
   }
 
   getClientName(clientId: number | undefined): string {
@@ -281,14 +337,14 @@ export class InvoiceListComponent implements OnInit {
   }
 
   confirmDelete(): void {
-    if (!this.invoiceToDelete?.invoice_id) return;
+    if (!this.invoiceToDelete?.id) return;
 
-    this.deletingId = this.invoiceToDelete.invoice_id;
+    this.deletingId = this.invoiceToDelete.id;
 
-    this.invoiceService.deleteInvoice(this.invoiceToDelete.invoice_id).subscribe({
+    this.invoiceService.deleteInvoice(this.invoiceToDelete.id).subscribe({
       next: () => {
-        this.invoices = this.invoices.filter(i => i.invoice_id !== this.deletingId);
-        this.filteredInvoices = this.filteredInvoices.filter(i => i.invoice_id !== this.deletingId);
+        this.invoices = this.invoices.filter(i => i.id !== this.deletingId);
+        this.filteredInvoices = this.filteredInvoices.filter(i => i.id !== this.deletingId);
         this.invoiceToDelete = null;
         this.deletingId = null;
       },

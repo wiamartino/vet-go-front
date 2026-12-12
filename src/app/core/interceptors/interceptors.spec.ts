@@ -11,7 +11,9 @@ import { environment } from '../../../environments/environment';
 
 /** Builds an unsigned JWT whose payload expires in `secondsFromNow`. */
 function fakeJwt(secondsFromNow: number): string {
-  const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + secondsFromNow }));
+  const payload = btoa(JSON.stringify({
+    user_id: 1, email: 'a@b.c', role: 'user', exp: Math.floor(Date.now() / 1000) + secondsFromNow
+  })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); // base64url, like real JWTs
   return `x.${payload}.y`;
 }
 
@@ -57,25 +59,45 @@ describe('HTTP interceptors (as configured in app.config)', () => {
     expect(error).toHaveBeenCalledOnceWith('Invalid email or password', 'Authentication Failed');
   });
 
-  it('stores the refresh token returned by login', () => {
-    auth.login({ email: 'a@b.c', password: 'secret1' }).subscribe();
-    httpMock.expectOne(`${environment.authUrl}/login`)
-      .flush({ status: 'success', data: { token: fakeJwt(3600), refresh_token: 'r1' } });
+  it('stores the token and user from the flat login response', () => {
+    const token = fakeJwt(3600);
+    auth.login({ email: 'a@b.c', password: 'secret12' }).subscribe();
+    httpMock.expectOne(`${environment.authUrl}/login`).flush({
+      status: 'success',
+      data: { token, user_id: 7, email: 'a@b.c', name: 'Ann', role: 'user', created_at: '2026-01-01T00:00:00Z' }
+    });
 
-    expect(auth.getRefreshToken()).toBe('r1');
+    expect(auth.getToken()).toBe(token);
+    expect(auth.getCurrentUser()).toEqual(jasmine.objectContaining({ id: 7, name: 'Ann', email: 'a@b.c' }));
+    expect(JSON.parse(localStorage.getItem('auth_user')!).name).toBe('Ann');
+  });
+
+  it('logs in after registering, since register returns no token', () => {
+    let done = false;
+    auth.register({ name: 'Ann', email: 'a@b.c', password: 'secret12' }).subscribe(() => done = true);
+    httpMock.expectOne(`${environment.authUrl}/register`)
+      .flush({ status: 'success', data: { message: 'User registered successfully' } }, { status: 201, statusText: 'Created' });
+    const login = httpMock.expectOne(`${environment.authUrl}/login`);
+    expect(login.request.body).toEqual({ email: 'a@b.c', password: 'secret12' });
+    login.flush({ status: 'success', data: { token: fakeJwt(3600), user_id: 1, email: 'a@b.c', name: 'Ann', role: 'user' } });
+
+    expect(done).toBeTrue();
+    expect(auth.isAuthenticated()).toBeTrue();
   });
 
   it('refreshes the token on 401 and retries the request without logging out', () => {
-    localStorage.setItem('jwt_token', 'old');
-    localStorage.setItem('refresh_token', 'r1');
+    const oldToken = fakeJwt(60);
+    localStorage.setItem('jwt_token', oldToken);
     const logout = spyOn(auth, 'logout').and.callThrough();
     const newToken = fakeJwt(3600);
     let result: unknown;
 
     http.get(apiUrl).subscribe(r => result = r);
     httpMock.expectOne(apiUrl).flush(null, { status: 401, statusText: 'Unauthorized' });
-    httpMock.expectOne(`${environment.authUrl}/refresh`)
-      .flush({ status: 'success', data: { token: newToken } });
+    const refresh = httpMock.expectOne(`${environment.authUrl}/refresh`);
+    // The auth service refreshes the token sent in the Authorization header
+    expect(refresh.request.headers.get('Authorization')).toBe(`Bearer ${oldToken}`);
+    refresh.flush({ status: 'success', data: { token: newToken } });
     const retried = httpMock.expectOne(apiUrl);
     expect(retried.request.headers.get('Authorization')).toBe(`Bearer ${newToken}`);
     retried.flush({ status: 'success', data: [] });
@@ -85,8 +107,7 @@ describe('HTTP interceptors (as configured in app.config)', () => {
   });
 
   it('logs out once, with a single notification, when the refresh fails', () => {
-    localStorage.setItem('jwt_token', 'old');
-    localStorage.setItem('refresh_token', 'r1');
+    localStorage.setItem('jwt_token', fakeJwt(60));
     const logout = spyOn(auth, 'logout').and.callThrough();
     const warning = spyOn(notifications, 'warning').and.callThrough();
 

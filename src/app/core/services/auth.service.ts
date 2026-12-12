@@ -1,11 +1,23 @@
 import { Injectable, Inject, NgZone, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { Observable, BehaviorSubject, tap, catchError, throwError } from 'rxjs';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, BehaviorSubject, tap, catchError, throwError, switchMap } from 'rxjs';
 import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { AuthResponse, LoginRequest, RegisterRequest, User } from '../../models';
+import { AuthResponse, JwtClaims, LoginData, LoginRequest, RegisterRequest, User } from '../../models';
 
+const TOKEN_KEY = 'jwt_token';
+const USER_KEY = 'auth_user';
+
+/**
+ * Authentication against the vet-go auth-service (via the API gateway).
+ *
+ * - POST /auth/login    -> { token, user_id, email, name, role, created_at }
+ * - POST /auth/register -> { message } (no token; we log in right after)
+ * - POST /auth/refresh  -> { token }; takes the current, still-valid token in
+ *   the Authorization header. There are no refresh tokens, so the session is
+ *   refreshed shortly before the token expires.
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -30,8 +42,7 @@ export class AuthService {
     // Check if user is already logged in
     const token = this.getToken();
     if (token) {
-      // Decode token to get user info
-      const user = this.getUserFromToken(token);
+      const user = this.getStoredUser() ?? this.getUserFromToken(token);
       if (user) {
         this.currentUserSubject.next(user);
       }
@@ -42,41 +53,33 @@ export class AuthService {
     }
   }
 
-  login(credentials: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.authUrl}/login`, credentials)
+  login(credentials: LoginRequest): Observable<AuthResponse<LoginData>> {
+    return this.http.post<AuthResponse<LoginData>>(`${this.authUrl}/login`, credentials)
       .pipe(
         tap(response => {
-          if (response.status === 'success' && response.data.token) {
+          if (response.status === 'success' && response.data?.token) {
             this.setToken(response.data.token);
-            if (response.data.refresh_token) {
-              this.setRefreshToken(response.data.refresh_token);
-            }
-            if (response.data.user) {
-              this.currentUserSubject.next(response.data.user);
-            }
-            // Start token refresh timer
+            this.setUser({
+              id: response.data.user_id,
+              email: response.data.email,
+              name: response.data.name,
+              role: response.data.role,
+              created_at: response.data.created_at
+            });
             this.startTokenRefreshTimer();
           }
         })
       );
   }
 
-  register(userData: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.authUrl}/register`, userData)
+  /**
+   * Create the account, then log in with the same credentials, because the
+   * register endpoint does not return a token.
+   */
+  register(userData: RegisterRequest): Observable<AuthResponse<LoginData>> {
+    return this.http.post<AuthResponse<{ message: string }>>(`${this.authUrl}/register`, userData)
       .pipe(
-        tap(response => {
-          if (response.status === 'success' && response.data.token) {
-            this.setToken(response.data.token);
-            if (response.data.refresh_token) {
-              this.setRefreshToken(response.data.refresh_token);
-            }
-            if (response.data.user) {
-              this.currentUserSubject.next(response.data.user);
-            }
-            // Start token refresh timer
-            this.startTokenRefreshTimer();
-          }
-        })
+        switchMap(() => this.login({ email: userData.email, password: userData.password }))
       );
   }
 
@@ -86,8 +89,9 @@ export class AuthService {
   logout(navigate = true): void {
     this.stopTokenRefreshTimer();
     if (this.isBrowser) {
-      localStorage.removeItem('jwt_token');
-      localStorage.removeItem('refresh_token');
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem('refresh_token'); // left over from older versions
     }
     this.currentUserSubject.next(null);
     if (navigate) {
@@ -96,29 +100,22 @@ export class AuthService {
   }
 
   /**
-   * Refresh the access token
+   * Exchange the current (still valid) token for a new one.
    */
-  refreshToken(): Observable<AuthResponse> {
-    const refreshToken = this.getRefreshToken();
-    
-    if (!refreshToken) {
-      return throwError(() => new Error('No refresh token available'));
+  refreshToken(): Observable<AuthResponse<{ token: string }>> {
+    const token = this.getToken();
+    if (!token) {
+      return throwError(() => new Error('No token to refresh'));
     }
 
     this.isRefreshing = true;
 
-    return this.http.post<AuthResponse>(`${this.authUrl}/refresh`, { 
-      refresh_token: refreshToken 
+    return this.http.post<AuthResponse<{ token: string }>>(`${this.authUrl}/refresh`, {}, {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
     }).pipe(
       tap(response => {
-        if (response.status === 'success' && response.data.token) {
+        if (response.status === 'success' && response.data?.token) {
           this.setToken(response.data.token);
-          if (response.data.refresh_token) {
-            this.setRefreshToken(response.data.refresh_token);
-          }
-          if (response.data.user) {
-            this.currentUserSubject.next(response.data.user);
-          }
           // Restart refresh timer with new token
           this.startTokenRefreshTimer();
         }
@@ -135,45 +132,24 @@ export class AuthService {
 
   getToken(): string | null {
     if (this.isBrowser) {
-      return localStorage.getItem('jwt_token');
+      return localStorage.getItem(TOKEN_KEY);
     }
     return null;
   }
 
   setToken(token: string): void {
     if (this.isBrowser) {
-      localStorage.setItem('jwt_token', token);
-    }
-  }
-
-  getRefreshToken(): string | null {
-    if (this.isBrowser) {
-      return localStorage.getItem('refresh_token');
-    }
-    return null;
-  }
-
-  setRefreshToken(token: string): void {
-    if (this.isBrowser) {
-      localStorage.setItem('refresh_token', token);
+      localStorage.setItem(TOKEN_KEY, token);
     }
   }
 
   isAuthenticated(): boolean {
     const token = this.getToken();
     if (!token) return false;
-    
-    // Check if token is expired (basic check)
-    try {
-      const payload = this.decodeToken(token);
-      if (!payload || !payload.exp) return false;
-      
-      const expiry = payload.exp;
-      const now = Math.floor(new Date().getTime() / 1000);
-      return now < expiry;
-    } catch (e) {
-      return false;
-    }
+
+    const payload = this.decodeToken(token);
+    if (!payload?.exp) return false;
+    return Math.floor(Date.now() / 1000) < payload.exp;
   }
 
   getCurrentUser(): User | null {
@@ -187,31 +163,46 @@ export class AuthService {
     return this.isRefreshing;
   }
 
-  /**
-   * Decode JWT token
-   */
-  private decodeToken(token: string): any {
+  private setUser(user: User): void {
+    if (this.isBrowser) {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    }
+    this.currentUserSubject.next(user);
+  }
+
+  private getStoredUser(): User | null {
+    if (!this.isBrowser) return null;
     try {
-      return JSON.parse(atob(token.split('.')[1]));
-    } catch (e) {
+      const raw = localStorage.getItem(USER_KEY);
+      return raw ? JSON.parse(raw) as User : null;
+    } catch {
       return null;
     }
   }
 
   /**
-   * Get user info from token
+   * Decode the JWT payload. JWTs are base64url-encoded, which atob() does not
+   * accept directly.
    */
-  private getUserFromToken(token: string): User | null {
+  private decodeToken(token: string): JwtClaims | null {
     try {
-      const payload = this.decodeToken(token);
-      if (payload && payload.user) {
-        return payload.user;
-      }
-      return null;
-    } catch (e) {
+      const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+      return JSON.parse(atob(padded));
+    } catch {
       return null;
     }
   }
+
+  /**
+   * Fallback user info from the token claims (the token has no name).
+   */
+  private getUserFromToken(token: string): User | null {
+    const claims = this.decodeToken(token);
+    if (!claims?.email) return null;
+    return { id: claims.user_id, email: claims.email, name: claims.email, role: claims.role };
+  }
+
 
   /**
    * Get token expiration time in milliseconds
@@ -242,6 +233,10 @@ export class AuthService {
     if (!expirationTime) return;
 
     const now = Date.now();
+    // The backend only refreshes still-valid tokens; an expired session is
+    // handled by the auth guard (redirect to login).
+    if (expirationTime <= now) return;
+
     const refreshTime = expirationTime - (5 * 60 * 1000); // 5 minutes before expiration
     const timeout = refreshTime - now;
 
